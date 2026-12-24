@@ -156,7 +156,7 @@
         <div class="flex items-start gap-3">
           <span class="text-xl leading-none mt-0.5">✨</span>
           <div>
-            <p class="text-sm font-bold text-emerald-900">Hôm nay bạn đang ăn tiết kiệm hơn hạn mức!</p>
+            <p id="surplus-banner-title" class="text-sm font-bold text-emerald-900">Hôm nay bạn đang ăn tiết kiệm hơn hạn mức!</p>
             <p id="surplus-banner-desc" class="text-xs text-emerald-700 mt-0.5"></p>
           </div>
         </div>
@@ -1300,19 +1300,57 @@ function doPost(e) {
       });
     }
 
+    // Tổng số tiền "dư hạn mức hôm nay" đã được đẩy sang tiết kiệm trong ngày
+    // (tự động cập nhật khi Hoàn tác giao dịch đẩy dư)
+    function getSurplusPushedToday() {
+      const today = getTodayISO();
+      return state.transactions
+        .filter(t => t.date === today && t.type === 'transfer_savings' && t.fromSurplus)
+        .reduce((sum, t) => sum + t.amount, 0);
+    }
+
     function renderSurplusBanner() {
       const banner = document.getElementById('surplus-banner');
+      const titleEl = document.getElementById('surplus-banner-title');
+      const descEl = document.getElementById('surplus-banner-desc');
+      const btn = document.getElementById('btn-push-surplus');
       const foodSpent = getFoodSpentToday();
       const deficit = getSavingsDeficit();
       const rawSurplus = state.dailyLimit - foodSpent;
-      const pushAmount = Math.min(rawSurplus, deficit, state.foodBalance);
+      const pushedToday = getSurplusPushedToday();
+      // Phần dư HÔM NAY còn có thể đẩy = (hạn mức - đã ăn) - phần đã đẩy hôm nay
+      const remainingSurplus = Math.max(0, rawSurplus - pushedToday);
+      const pushAmount = Math.min(remainingSurplus, deficit, state.foodBalance);
 
-      if (foodSpent > 0 && pushAmount >= 1000) {
-        document.getElementById('surplus-banner-desc').textContent =
+      // Đã lấp đầy thâm hụt hoặc hôm nay chưa chi tiêu gì -> ẩn banner
+      if (deficit <= 0 || foodSpent <= 0) {
+        banner.classList.add('hidden');
+        return;
+      }
+
+      if (pushAmount >= 1000) {
+        // Trạng thái 1: còn phần dư hôm nay chưa đẩy
+        titleEl.textContent = 'Hôm nay bạn đang ăn tiết kiệm hơn hạn mức!';
+        titleEl.className = 'text-sm font-bold text-emerald-900';
+        descEl.className = 'text-xs text-emerald-700 mt-0.5';
+        descEl.textContent =
           `Bạn đã ăn ${formatVND(foodSpent)} / ${formatVND(state.dailyLimit)}. Có thể đẩy ${formatVND(pushAmount)} dư sang bù thâm hụt tiết kiệm (còn thiếu ${formatVND(deficit)}).`;
-        const btn = document.getElementById('btn-push-surplus');
         btn.textContent = `Đẩy ${formatVND(pushAmount)} sang bù thâm hụt`;
+        btn.disabled = false;
+        btn.classList.remove('opacity-50', 'cursor-not-allowed');
         btn.dataset.amount = pushAmount;
+        banner.classList.remove('hidden');
+      } else if (pushedToday > 0) {
+        // Trạng thái 2: hôm nay đã đẩy hết phần dư -> khóa nút, không đẩy lại lần 2
+        titleEl.textContent = 'Đã đẩy xong phần ăn dư của hôm nay!';
+        titleEl.className = 'text-sm font-bold text-emerald-900';
+        descEl.className = 'text-xs text-emerald-700 mt-0.5';
+        descEl.textContent =
+          `Hôm nay bạn đã đẩy tổng cộng ${formatVND(pushedToday)} sang bù thâm hụt tiết kiệm (thâm hụt còn lại ${formatVND(deficit)}). Phần dư hôm nay đã được ghi nhận, ngày mai sẽ tính lại từ đầu.`;
+        btn.textContent = 'Đã đẩy xong hôm nay ✓';
+        btn.disabled = true;
+        btn.classList.add('opacity-50', 'cursor-not-allowed');
+        btn.dataset.amount = 0;
         banner.classList.remove('hidden');
       } else {
         banner.classList.add('hidden');
@@ -1997,7 +2035,7 @@ function doPost(e) {
       }
 
       state.transactions.unshift({
-        id: 'tx_' + Date.now(),
+        id: 'tx_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
         date: getTodayISO(),
         timestamp: Date.now(),
         type: 'income',
@@ -2041,7 +2079,7 @@ function doPost(e) {
       const sourceName = source === 'food' ? 'từ Quỹ ăn' : 'từ Nguồn ngoài';
 
       state.transactions.unshift({
-        id: 'tx_' + Date.now(),
+        id: 'tx_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
         date: getTodayISO(),
         timestamp: Date.now(),
         type: goalType === 'savings' ? 'transfer_savings' : 'transfer_pc',
@@ -2049,7 +2087,9 @@ function doPost(e) {
         name: customLabel || `Nạp ${goalName} (${sourceName})`,
         amount: amount,
         target: goalType,
-        source: source
+        source: source,
+        // Gắn cờ để tính vào phần đã đẩy hôm nay (chống đẩy lặp)
+        fromSurplus: (goalType === 'savings' && source === 'food' && customLabel === 'Đẩy tiền ăn dư hôm nay bù tiết kiệm')
       });
 
       saveState();
@@ -2310,9 +2350,21 @@ function doPost(e) {
 
       // Surplus push button
       document.getElementById('btn-push-surplus').addEventListener('click', (e) => {
-        const amt = parseInt(e.currentTarget.dataset.amount, 10);
-        if (amt > 0 && amt <= state.foodBalance) {
-          executeGoalTransfer('savings', 'food', amt, 'Đẩy tiền ăn dư hôm nay bù tiết kiệm');
+        const btn = e.currentTarget;
+        if (btn.disabled) return;
+
+        // Tính lại số dư thực tế tại thời điểm bấm để tránh đẩy quá
+        const foodSpent = getFoodSpentToday();
+        const deficit = getSavingsDeficit();
+        const rawSurplus = state.dailyLimit - foodSpent;
+        const pushedToday = getSurplusPushedToday();
+        const pushAmount = Math.min(rawSurplus - pushedToday, deficit, state.foodBalance);
+
+        if (pushAmount >= 1000) {
+          btn.disabled = true; // Khóa ngay lập tức
+          executeGoalTransfer('savings', 'food', pushAmount, 'Đẩy tiền ăn dư hôm nay bù tiết kiệm');
+        } else {
+          renderSurplusBanner(); // Cập nhật lại UI nếu số tiền không hợp lệ
         }
       });
 
