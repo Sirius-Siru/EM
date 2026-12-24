@@ -1,0 +1,2478 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sổ Chi Tiêu Cá Nhân v3</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.22s ease-out forwards;
+    }
+    @keyframes slideUpToast {
+      from { opacity: 0; transform: translate(-50%, 16px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-enter {
+      animation: slideUpToast 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-24 md:pb-12">
+
+  <!-- ==================== TOP HEADER ==================== -->
+  <header class="bg-white border-b border-slate-200/80 sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 shrink-0 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a2.25 2.25 0 00-2.25-2.25H15a3 3 0 11-6 0H5.25A2.25 2.25 0 003 12m18 0v6a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 18v-6m18 0V9M3 12V9m18 0a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 9m18 0V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v3" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-sm sm:text-base font-bold text-slate-900 truncate">Sổ Chi Tiêu v3</h1>
+            <span id="header-sync-dot" title="Trạng thái đồng bộ Sheets" class="hidden w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+          </div>
+          <p id="header-date" class="text-[11px] sm:text-xs text-slate-500 font-medium truncate"></p>
+        </div>
+      </div>
+
+      <!-- Quick Add Family Money Button -->
+      <button id="btn-open-income" class="shrink-0 inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl shadow-sm transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+        </svg>
+        <span>Tiền gia đình</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTAINER ==================== -->
+  <main class="max-w-4xl mx-auto px-4 pt-5 space-y-4">
+
+    <!-- ==================== OVERVIEW DASHBOARD ==================== -->
+    <section aria-label="Tổng quan tài chính" class="space-y-3.5">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+        
+        <!-- Card 1: Food Balance -->
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Quỹ ăn khả dụng</span>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">Thực tế</span>
+          </div>
+          <div class="mt-2">
+            <div id="dash-food-balance" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">453.600₫</div>
+            <p id="dash-reserve-note" class="text-xs text-slate-500 mt-1">Đang dự phòng riêng 428.400₫ trả ví</p>
+          </div>
+        </div>
+
+        <!-- Card 2: Today's Food Spending & Remaining -->
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Còn được tiêu hôm nay</span>
+            <span id="dash-daily-limit-badge" class="text-[11px] font-medium text-slate-500">Hạn mức: 50.000₫</span>
+          </div>
+          <div class="mt-2">
+            <div class="flex items-baseline justify-between gap-2">
+              <span id="dash-remaining-today" class="text-2xl font-extrabold text-emerald-600">50.000₫</span>
+              <span id="dash-spent-today" class="text-xs font-semibold text-slate-500">Đã ăn: 0₫</span>
+            </div>
+            <!-- Progress Bar -->
+            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mt-2.5">
+              <div id="dash-today-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <p id="dash-nonfood-today" class="hidden text-[11px] text-indigo-600 font-medium mt-1.5"></p>
+          </div>
+        </div>
+
+        <!-- Card 3: Days Left & Family Status -->
+        <div id="dash-status-card" class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between transition-colors">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-600">Trụ được & Xin tiền</span>
+            <span id="dash-days-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white">9 ngày</span>
+          </div>
+          <div class="mt-2">
+            <div id="dash-family-title" class="text-base font-bold text-emerald-900 leading-snug">Chưa cần xin thêm tiền</div>
+            <p id="dash-family-desc" class="text-xs text-emerald-700 mt-1">Đang tính theo mức: 50.000₫/ngày</p>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Quick Daily Limit Switcher Bar -->
+      <div class="bg-white rounded-2xl p-3.5 sm:px-5 border border-slate-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div class="flex items-center justify-between sm:justify-start gap-2">
+          <span class="text-xs font-bold text-slate-700">⚡ Chỉnh nhanh hạn mức ngày:</span>
+          <span id="dash-weekly-limit-chip" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">Tuần: 350.000₫</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" data-limit="50000" class="quick-limit-btn text-xs font-semibold px-3 py-1.5 rounded-xl border transition">
+            50k <span class="hidden sm:inline font-normal opacity-80">Chống cháy</span>
+          </button>
+          <button type="button" data-limit="60000" class="quick-limit-btn text-xs font-semibold px-3 py-1.5 rounded-xl border transition">
+            60k <span class="hidden sm:inline font-normal opacity-80">Điểm ngọt</span>
+          </button>
+          <button type="button" data-limit="70000" class="quick-limit-btn text-xs font-semibold px-3 py-1.5 rounded-xl border transition">
+            70k <span class="hidden sm:inline font-normal opacity-80">Thoải mái</span>
+          </button>
+          <button type="button" id="btn-custom-limit" class="text-xs font-semibold px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition">
+            Tùy chỉnh
+          </button>
+        </div>
+      </div>
+
+      <!-- Semi-auto Daily Surplus Savings Banner (Always visible when eligible) -->
+      <div id="surplus-banner" class="hidden bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+        <div class="flex items-start gap-3">
+          <span class="text-xl leading-none mt-0.5">✨</span>
+          <div>
+            <p class="text-sm font-bold text-emerald-900">Hôm nay bạn đang ăn tiết kiệm hơn hạn mức!</p>
+            <p id="surplus-banner-desc" class="text-xs text-emerald-700 mt-0.5"></p>
+          </div>
+        </div>
+        <button id="btn-push-surplus" class="shrink-0 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm transition">
+          Đẩy sang bù thâm hụt
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== DESKTOP TABS NAVIGATION (5 TABS) ==================== -->
+    <nav class="hidden md:flex bg-white p-1.5 rounded-2xl border border-slate-200/80 shadow-sm gap-1" aria-label="Điều hướng chính">
+      <button data-tab="today" class="tab-btn flex-1 py-2.5 px-2 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-1.5">
+        <span>🍽️</span> Hôm nay
+      </button>
+      <button data-tab="summary" class="tab-btn flex-1 py-2.5 px-2 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-1.5">
+        <span>📊</span> Tổng kết
+      </button>
+      <button data-tab="check" class="tab-btn flex-1 py-2.5 px-2 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-1.5">
+        <span>🛍️</span> Mua sắm?
+      </button>
+      <button data-tab="goals" class="tab-btn flex-1 py-2.5 px-2 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-1.5">
+        <span>🎯</span> Nợ & Mục tiêu
+      </button>
+      <button data-tab="sync" class="tab-btn flex-1 py-2.5 px-2 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-1.5">
+        <span>☁️</span> Đồng bộ
+      </button>
+    </nav>
+
+    <!-- ==================== TAB 1: HÔM NAY & THỰC ĐƠN ==================== -->
+    <section id="tab-today" class="tab-content space-y-5 animate-fade-in">
+
+      <!-- Quick-Add Menu -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm">
+        <div class="mb-4">
+          <h2 class="text-base font-bold text-slate-900">Bấm 1 chạm để ghi chi tiêu ăn uống</h2>
+          <p class="text-xs text-slate-500">Tự động trừ vào Quỹ ăn và tính vào hạn mức ăn uống hôm nay</p>
+        </div>
+
+        <div id="quick-menu-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <!-- Rendered by JS -->
+        </div>
+
+        <!-- Custom Expense Form with Category Selector -->
+        <form id="form-custom-expense" class="mt-4 pt-4 border-t border-slate-100 space-y-2.5">
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <input type="text" id="custom-exp-name" placeholder="Khoản chi khác (VD: Bún bò, gửi xe, chuột PC...)" required
+              class="flex-1 px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition" />
+            <input type="number" id="custom-exp-amount" placeholder="Số tiền (₫)" min="500" step="500" required
+              class="w-full sm:w-36 px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition" />
+          </div>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div class="flex flex-wrap items-center gap-4 text-xs sm:text-sm">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-slate-700">
+                <input type="radio" name="custom-exp-cat" value="food" checked class="text-blue-600 focus:ring-blue-500" />
+                <span>🍽️ Ăn uống</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-slate-700">
+                <input type="radio" name="custom-exp-cat" value="non_food" class="text-indigo-600 focus:ring-indigo-500" />
+                <span>📦 Đồ dùng / Khác <span class="text-slate-400 text-xs">(không tính hạn mức ăn)</span></span>
+              </label>
+            </div>
+            <button type="submit" class="shrink-0 bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition">
+              Ghi chi tiêu
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Smart Meal Suggestions -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Hôm nay ăn gì? (Trưa + Tối)</h2>
+            <p class="text-xs text-slate-500">Tự động gợi ý combo hoặc món lẻ vừa túi tiền còn lại hôm nay</p>
+          </div>
+          <button id="btn-smart-suggest" class="inline-flex items-center justify-center gap-1.5 bg-blue-50 hover:bg-blue-100 active:scale-95 text-blue-700 text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl border border-blue-200 transition">
+            <span>✨</span> Gợi ý món thông minh
+          </button>
+        </div>
+
+        <!-- Smart Suggestion Banner -->
+        <div id="smart-combo-banner" class="hidden mb-4 p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-sm text-blue-900 space-y-2.5"></div>
+
+        <!-- Combos Grid -->
+        <div id="combos-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
+      <!-- Recent History -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Lịch sử giao dịch gần đây</h2>
+            <p class="text-xs text-slate-500">Bấm "Hoàn tác" nếu ghi nhầm để tự động cộng/trừ lại số dư</p>
+          </div>
+          <span id="history-count" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">0 giao dịch</span>
+        </div>
+        <div id="history-list" class="divide-y divide-slate-100 max-h-[380px] overflow-y-auto pr-1">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ==================== TAB 2: TỔNG KẾT TUẦN & THÁNG ==================== -->
+    <section id="tab-summary" class="tab-content hidden space-y-5 animate-fade-in">
+
+      <!-- Period Controls -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <!-- Mode Toggle -->
+        <div class="inline-flex bg-slate-100 p-1 rounded-xl self-start sm:self-auto">
+          <button type="button" id="btn-mode-week" class="px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition">
+            Theo Tuần
+          </button>
+          <button type="button" id="btn-mode-month" class="px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition">
+            Theo Tháng
+          </button>
+        </div>
+
+        <!-- Prev / Label / Next / Current -->
+        <div class="flex items-center justify-between sm:justify-end gap-2">
+          <button type="button" id="btn-period-prev" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition" title="Kỳ trước">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
+          </button>
+          <span id="summary-period-label" class="text-xs sm:text-sm font-bold text-slate-900 min-w-[140px] text-center">Tuần này</span>
+          <button type="button" id="btn-period-next" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition" title="Kỳ sau">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
+          </button>
+          <button type="button" id="btn-period-current" class="text-xs font-semibold px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 transition">
+            Hiện tại
+          </button>
+        </div>
+      </div>
+
+      <!-- WEEKLY VIEW CONTAINER -->
+      <div id="summary-week-view" class="space-y-5">
+        <!-- Weekly Budget Card -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Hạn mức ăn uống tuần (T2 → CN)</h2>
+              <p id="week-limit-formula" class="text-xs text-slate-500">Hạn mức tuần = 50.000₫ × 7 ngày</p>
+            </div>
+            <span id="week-status-pill" class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-700">Trong tầm kiểm soát</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-3">
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <span class="text-[11px] font-semibold text-slate-500 block">Hạn mức tuần</span>
+              <span id="week-budget-total" class="text-base sm:text-lg font-extrabold text-slate-900">350.000₫</span>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <span class="text-[11px] font-semibold text-slate-500 block">Đã chi ăn uống</span>
+              <span id="week-food-spent" class="text-base sm:text-lg font-extrabold text-blue-600">0₫</span>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <span class="text-[11px] font-semibold text-slate-500 block">Còn lại tuần</span>
+              <span id="week-budget-rem" class="text-base sm:text-lg font-extrabold text-emerald-600">350.000₫</span>
+            </div>
+          </div>
+
+          <!-- Weekly Progress Bar -->
+          <div>
+            <div class="flex justify-between text-xs font-semibold text-slate-600 mb-1.5">
+              <span>Tiến độ chi ăn uống</span>
+              <span id="week-progress-pct">0%</span>
+            </div>
+            <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+              <div id="week-progress-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Smart Weekly Advice -->
+          <div id="week-advice-box" class="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs sm:text-sm text-blue-900 leading-relaxed"></div>
+        </div>
+
+        <!-- 7-Day Bar Chart -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Biểu đồ chi tiêu 7 ngày</h3>
+              <p class="text-xs text-slate-500">Đường nét đứt là hạn mức ăn uống/ngày</p>
+            </div>
+            <div class="flex items-center gap-3 text-[11px] font-semibold text-slate-600">
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-blue-500 inline-block"></span> Ăn uống</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-indigo-400 inline-block"></span> Đồ dùng</span>
+              <span class="inline-flex items-center gap-1"><span class="w-3 border-t-2 border-dashed border-rose-500 inline-block"></span> Hạn mức</span>
+            </div>
+          </div>
+
+          <div id="week-chart-container" class="relative pt-4 pb-2">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+        <!-- Daily Breakdown List -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+          <h3 class="text-base font-bold text-slate-900 mb-3">Chi tiết các ngày có giao dịch</h3>
+          <div id="week-days-list" class="space-y-3">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- MONTHLY VIEW CONTAINER -->
+      <div id="summary-month-view" class="hidden space-y-5">
+        <!-- 5 Overview Cards -->
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+            <span class="text-[11px] font-semibold text-slate-500 block">Tổng thu (Gia đình)</span>
+            <span id="month-income" class="text-lg font-extrabold text-emerald-600 mt-1 block">0₫</span>
+          </div>
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+            <span class="text-[11px] font-semibold text-slate-500 block">Chi ăn uống</span>
+            <span id="month-food" class="text-lg font-extrabold text-blue-600 mt-1 block">0₫</span>
+          </div>
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+            <span class="text-[11px] font-semibold text-slate-500 block">Chi đồ dùng / Khác</span>
+            <span id="month-nonfood" class="text-lg font-extrabold text-indigo-600 mt-1 block">0₫</span>
+          </div>
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+            <span class="text-[11px] font-semibold text-slate-500 block">Đẩy Tiết kiệm / PC</span>
+            <span id="month-saved" class="text-lg font-extrabold text-teal-600 mt-1 block">0₫</span>
+          </div>
+          <div class="col-span-2 md:col-span-1 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+            <span class="text-[11px] font-semibold text-slate-500 block">Dòng tiền ròng</span>
+            <span id="month-net" class="text-lg font-extrabold text-slate-900 mt-1 block">0₫</span>
+          </div>
+        </div>
+
+        <!-- Behavior Stats -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+            <span class="text-xs font-semibold text-slate-500">TB ăn uống / ngày có ghi chép</span>
+            <div id="month-avg-food" class="text-xl font-extrabold text-slate-900 mt-1">0₫</div>
+            <p id="month-recorded-days" class="text-xs text-slate-400 mt-0.5">0 ngày có ghi chép</p>
+          </div>
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+            <span class="text-xs font-semibold text-slate-500">Số ngày vượt hạn mức</span>
+            <div id="month-over-days" class="text-xl font-extrabold text-rose-600 mt-1">0 ngày</div>
+            <p id="month-limit-ref" class="text-xs text-slate-400 mt-0.5">So với hạn mức hiện tại</p>
+          </div>
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+            <span class="text-xs font-semibold text-slate-500">Ngày tiêu ăn uống nhiều nhất</span>
+            <div id="month-max-day-amt" class="text-xl font-extrabold text-amber-600 mt-1">0₫</div>
+            <p id="month-max-day-date" class="text-xs text-slate-400 mt-0.5">Chưa có dữ liệu</p>
+          </div>
+        </div>
+
+        <!-- Allocation Ratio Bar -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-3">
+          <h3 class="text-base font-bold text-slate-900">Tỷ lệ phân bổ dòng tiền ra trong tháng</h3>
+          <div id="month-ratio-bar" class="w-full h-4 bg-slate-100 rounded-full overflow-hidden flex">
+            <!-- Rendered by JS -->
+          </div>
+          <div id="month-ratio-legend" class="flex flex-wrap gap-4 text-xs font-medium text-slate-600">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+        <!-- Top Largest Expenses in Month -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+          <h3 class="text-base font-bold text-slate-900 mb-3">Top khoản chi lớn nhất tháng</h3>
+          <div id="month-top-expenses" class="divide-y divide-slate-100">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ==================== TAB 3: KIỂM TRA MUA ĐỒ / ĂN VẶT ==================== -->
+    <section id="tab-check" class="tab-content hidden space-y-5 animate-fade-in">
+      <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
+        <div class="mb-5">
+          <h2 class="text-lg font-bold text-slate-900">Nổi hứng muốn mua đồ / ăn vặt?</h2>
+          <p class="text-sm text-slate-500 mt-0.5">Kiểm tra xem món này có làm quỹ ăn tụt xuống dưới ngưỡng an toàn 3 ngày (theo mức chi thực tế) hay không.</p>
+        </div>
+
+        <form id="form-check-purchase" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="check-name" class="block text-xs font-semibold text-slate-700 mb-1.5">Tên món muốn mua</label>
+              <input type="text" id="check-name" placeholder='VD: Trà sữa "full topping", chuột PC...' required
+                class="w-full px-4 py-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition" />
+            </div>
+            <div>
+              <label for="check-price" class="block text-xs font-semibold text-slate-700 mb-1.5">Giá tiền (₫)</label>
+              <input type="number" id="check-price" placeholder="VD: 35000" min="1000" step="500" required
+                class="w-full px-4 py-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition" />
+            </div>
+          </div>
+
+          <!-- Category Selector -->
+          <div class="flex flex-wrap items-center gap-4 text-xs sm:text-sm pt-1">
+            <span class="font-semibold text-slate-700">Phân loại:</span>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-slate-700">
+              <input type="radio" name="check-cat" value="food" checked class="text-blue-600 focus:ring-blue-500" />
+              <span>🍽️ Ăn vặt / Đồ uống</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-slate-700">
+              <input type="radio" name="check-cat" value="non_food" class="text-indigo-600 focus:ring-indigo-500" />
+              <span>📦 Đồ dùng khác (không tính vào hạn mức ăn)</span>
+            </label>
+          </div>
+
+          <!-- Quick preset prices -->
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs text-slate-500">Chọn nhanh:</span>
+            <button type="button" data-preset="10000" class="preset-price-btn text-xs font-medium px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">10.000₫</button>
+            <button type="button" data-preset="25000" class="preset-price-btn text-xs font-medium px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">25.000₫</button>
+            <button type="button" data-preset="50000" class="preset-price-btn text-xs font-medium px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">50.000₫</button>
+            <button type="button" data-preset="100000" class="preset-price-btn text-xs font-medium px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">100.000₫</button>
+            <button type="button" data-preset="200000" class="preset-price-btn text-xs font-medium px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">200.000₫</button>
+          </div>
+
+          <button type="submit" class="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-sm font-semibold px-6 py-3 rounded-xl shadow-sm transition">
+            🔍 Kiểm tra ngay
+          </button>
+        </form>
+
+        <!-- Evaluation Result Container -->
+        <div id="check-result" class="hidden mt-6 pt-6 border-t border-slate-100 animate-fade-in"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: NỢ & MỤC TIÊU ==================== -->
+    <section id="tab-goals" class="tab-content hidden space-y-5 animate-fade-in">
+
+      <!-- Debts List -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Nghĩa vụ & Khoản nợ cần nhớ</h2>
+            <p class="text-xs text-slate-500">Đánh dấu "Đã trả" khi hoàn tất thanh toán để cập nhật quỹ dự phòng</p>
+          </div>
+          <span id="debts-reserve-badge" class="text-xs font-semibold px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 self-start sm:self-auto">
+            Dự phòng ví: 428.400₫
+          </span>
+        </div>
+        <div id="debts-list" class="space-y-3">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
+      <!-- Savings & PC Upgrade Goals -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        
+        <!-- Savings Goal Card -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-sm font-bold text-slate-900">🛡️ Quỹ tiết kiệm (Bù thâm hụt)</span>
+              <span id="savings-percent" class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">82%</span>
+            </div>
+            <div class="flex items-baseline gap-1.5 mt-1">
+              <span id="savings-current" class="text-2xl font-extrabold text-slate-900">1.233.000₫</span>
+              <span class="text-xs text-slate-500">/ 1.500.000₫</span>
+            </div>
+            <p id="savings-deficit" class="text-xs text-amber-600 font-medium mt-1">Còn thiếu 267.000₫ để lấp đầy</p>
+            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mt-3">
+              <div id="savings-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 82%"></div>
+            </div>
+          </div>
+          <button id="btn-transfer-savings" class="mt-4 w-full py-2.5 px-4 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs sm:text-sm font-semibold rounded-xl border border-emerald-200 transition">
+            + Nạp thêm vào Tiết kiệm
+          </button>
+        </div>
+
+        <!-- PC Upgrade Goal Card -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-sm font-bold text-slate-900">💻 Nâng cấp PC (RAM / SSD)</span>
+              <span id="pc-percent" class="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">0%</span>
+            </div>
+            <div class="flex items-baseline gap-1.5 mt-1">
+              <span id="pc-current" class="text-2xl font-extrabold text-slate-900">0₫</span>
+              <span class="text-xs text-slate-500">/ 1.500.000₫</span>
+            </div>
+            <p id="pc-remaining" class="text-xs text-slate-500 mt-1">Còn thiếu 1.500.000₫</p>
+            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mt-3">
+              <div id="pc-bar" class="h-full bg-blue-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+          <button id="btn-transfer-pc" class="mt-4 w-full py-2.5 px-4 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs sm:text-sm font-semibold rounded-xl border border-blue-200 transition">
+            + Nạp thêm vào Quỹ PC
+          </button>
+        </div>
+
+      </div>
+
+      <!-- Stocks Card -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Tài sản đầu tư</span>
+          <h3 class="text-base font-bold text-slate-900 mt-0.5">📈 Cổ phiếu đang giữ</h3>
+          <div id="stocks-value" class="text-2xl font-extrabold text-indigo-600 mt-1">330.000₫</div>
+        </div>
+        <button id="btn-open-stocks" class="shrink-0 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold rounded-xl transition">
+          Cập nhật giá trị
+        </button>
+      </div>
+
+    </section>
+
+    <!-- ==================== TAB 5: ĐỒNG BỘ & CÀI ĐẶT ==================== -->
+    <section id="tab-sync" class="tab-content hidden space-y-5 animate-fade-in">
+
+      <!-- Google Sheets Sync Card -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">☁️ Đồng bộ nhiều máy qua Google Sheets</h2>
+            <p class="text-xs text-slate-500">Dán URL Web App từ Google Apps Script để đồng bộ dữ liệu giữa điện thoại và máy tính</p>
+          </div>
+          <span id="sync-status-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 self-start sm:self-auto">
+            Chưa kết nối
+          </span>
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <label for="sync-url-input" class="block text-xs font-semibold text-slate-700 mb-1.5">Google Apps Script Web App URL</label>
+            <input type="url" id="sync-url-input" placeholder="https://script.google.com/macros/s/.../exec"
+              class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition" />
+          </div>
+
+          <!-- Auto-sync toggle -->
+          <div class="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div>
+              <div class="text-sm font-semibold text-slate-800">Tự động đồng bộ sau mỗi thay đổi</div>
+              <div class="text-xs text-slate-500">Tự động đẩy dữ liệu lên Sheets mỗi khi bạn thêm/xóa giao dịch</div>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+              <input type="checkbox" id="sync-auto-toggle" class="sr-only peer" />
+              <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+            </label>
+          </div>
+
+          <!-- Push / Pull Buttons -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <button id="btn-sync-push" class="flex items-center justify-center gap-2 py-2.5 px-4 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-sm font-semibold rounded-xl shadow-sm transition">
+              <span>⬆️</span> Lưu & Đẩy lên Sheet
+            </button>
+            <button id="btn-sync-pull" class="flex items-center justify-center gap-2 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-sm font-semibold rounded-xl shadow-sm transition">
+              <span>⬇️</span> Kéo từ Sheet về
+            </button>
+          </div>
+          <p id="sync-last-msg" class="text-xs text-slate-500"></p>
+        </div>
+
+        <!-- Collapsible Apps Script Setup Guide -->
+        <details class="pt-3 border-t border-slate-100">
+          <summary class="text-xs sm:text-sm font-semibold text-blue-600 cursor-pointer hover:underline select-none">
+            📖 Hướng dẫn 3 bước tạo URL Google Apps Script (Miễn phí)
+          </summary>
+          <div class="mt-3 space-y-2.5 text-xs text-slate-600 bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <p><strong>Bước 1:</strong> Tạo một file Google Sheets trống mới trên Google Drive của bạn.</p>
+            <p><strong>Bước 2:</strong> Trên thanh menu, chọn <strong>Tiện ích mở rộng (Extensions) → Apps Script</strong>, xóa hết code cũ và dán đoạn mã dưới đây vào rồi bấm Lưu:</p>
+            <div class="relative">
+              <pre id="apps-script-code" class="bg-slate-900 text-slate-100 p-3 rounded-lg overflow-x-auto text-[11px] leading-relaxed">function doGet() {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+  var data = sheet.getRange("A1").getValue();
+  return ContentService.createTextOutput(data || "{}")
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+  sheet.getRange("A1").setValue(e.postData.contents);
+  return ContentService.createTextOutput(JSON.stringify({ status: "ok" }))
+    .setMimeType(ContentService.MimeType.JSON);
+}</pre>
+              <button id="btn-copy-script" type="button" class="mt-2 bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold px-3 py-1.5 rounded-lg text-xs transition">
+                📋 Copy mã Google Apps Script
+              </button>
+            </div>
+            <p><strong>Bước 3:</strong> Bấm <strong>Triển khai (Deploy) → Tùy chọn triển khai mới → Ứng dụng web (Web app)</strong>. Chọn quyền truy cập là <strong>Bất kỳ ai (Anyone)</strong>, bấm Triển khai, cấp quyền và copy đường link dán vào ô phía trên!</p>
+          </div>
+        </details>
+      </div>
+
+      <!-- Settings & Manual Backup Card -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-5">
+        <h2 class="text-base font-bold text-slate-900">⚙️ Cài đặt & Sao lưu thủ công</h2>
+
+        <!-- Daily Limit Setting -->
+        <form id="form-daily-limit" class="flex flex-col sm:flex-row sm:items-end gap-3 pb-5 border-b border-slate-100">
+          <div class="flex-1">
+            <label for="setting-daily-limit" class="block text-xs font-semibold text-slate-700 mb-1.5">Hạn mức ăn uống mục tiêu mỗi ngày (₫)</label>
+            <input type="number" id="setting-daily-limit" min="10000" step="1000" required
+              class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition" />
+          </div>
+          <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition">
+            Lưu hạn mức
+          </button>
+        </form>
+
+        <!-- Backup / Restore / Reset -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <button id="btn-export-json" class="flex items-center justify-center gap-2 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-semibold rounded-xl transition">
+            <span>⬇️</span> Xuất file JSON
+          </button>
+          <label class="flex items-center justify-center gap-2 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-semibold rounded-xl transition cursor-pointer">
+            <span>⬆️</span> Nhập file JSON
+            <input type="file" id="import-json-input" accept=".json" class="hidden" />
+          </label>
+          <button id="btn-reset-data" class="flex items-center justify-center gap-2 py-2.5 px-4 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-sm font-semibold rounded-xl transition">
+            <span>🔄</span> Đặt lại mặc định
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- ==================== MOBILE BOTTOM NAVIGATION (5 TABS) ==================== -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-30 px-1 py-1.5 flex justify-around items-center shadow-[0_-4px_12px_rgba(0,0,0,0.04)]" aria-label="Điều hướng di động">
+    <button data-tab="today" class="mobile-tab-btn flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl text-[10px] font-semibold transition">
+      <span class="text-base leading-none mb-1">🍽️</span>
+      <span>Hôm nay</span>
+    </button>
+    <button data-tab="summary" class="mobile-tab-btn flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl text-[10px] font-semibold transition">
+      <span class="text-base leading-none mb-1">📊</span>
+      <span>Tổng kết</span>
+    </button>
+    <button data-tab="check" class="mobile-tab-btn flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl text-[10px] font-semibold transition">
+      <span class="text-base leading-none mb-1">🛍️</span>
+      <span>Mua sắm?</span>
+    </button>
+    <button data-tab="goals" class="mobile-tab-btn flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl text-[10px] font-semibold transition">
+      <span class="text-base leading-none mb-1">🎯</span>
+      <span>Mục tiêu</span>
+    </button>
+    <button data-tab="sync" class="mobile-tab-btn flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl text-[10px] font-semibold transition">
+      <span class="text-base leading-none mb-1">☁️</span>
+      <span>Đồng bộ</span>
+    </button>
+  </nav>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Modal: Custom Daily Limit -->
+  <div id="modal-custom-limit" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 sm:p-6 shadow-xl animate-fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-slate-900">⚡ Tùy chỉnh hạn mức ngày</h3>
+        <button data-close="modal-custom-limit" class="text-slate-400 hover:text-slate-600 p-1">✕</button>
+      </div>
+      <form id="form-modal-limit" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Hạn mức ăn uống / ngày (₫)</label>
+          <input type="number" id="modal-limit-input" min="10000" step="1000" required
+            class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white" />
+        </div>
+        <div class="flex gap-2.5">
+          <button type="button" data-close="modal-custom-limit" class="flex-1 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-xl transition">Hủy</button>
+          <button type="submit" class="flex-1 py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition">Áp dụng</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add Family Income (with Semi-Auto Savings Repayment) -->
+  <div id="modal-income" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl animate-fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-slate-900">💰 Thêm tiền gia đình gửi</h3>
+        <button data-close="modal-income" class="text-slate-400 hover:text-slate-600 p-1">✕</button>
+      </div>
+      <form id="form-add-income" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Số tiền nhận được (₫)</label>
+          <input type="number" id="income-amount" placeholder="VD: 500000" min="1000" step="1000" required
+            class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Cộng vào quỹ nào?</label>
+          <select id="income-target" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white">
+            <option value="food">Quỹ ăn uống hàng ngày</option>
+            <option value="savings">Bù quỹ tiết kiệm (thâm hụt)</option>
+            <option value="pc">Quỹ nâng cấp PC (RAM/SSD)</option>
+          </select>
+        </div>
+
+        <!-- Semi-auto savings split box -->
+        <div id="income-auto-savings-box" class="hidden p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2.5">
+          <label class="flex items-start gap-2.5 cursor-pointer">
+            <input type="checkbox" id="income-auto-savings-check" checked class="mt-0.5 w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500" />
+            <div class="text-xs">
+              <span class="font-bold text-emerald-900 block">Trích tự động sang bù thâm hụt tiết kiệm</span>
+              <span id="income-deficit-hint" class="text-emerald-700"></span>
+            </div>
+          </label>
+          <div id="income-auto-savings-amount-wrap">
+            <label class="block text-[11px] font-semibold text-emerald-800 mb-1">Số tiền trích sang Tiết kiệm (₫)</label>
+            <input type="number" id="income-auto-savings-amount" min="0" step="1000"
+              class="w-full px-3 py-2 text-sm bg-white border border-emerald-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Ghi chú</label>
+          <input type="text" id="income-note" value="Gia đình trợ cấp" placeholder="VD: Mẹ gửi tiền ăn tuần này"
+            class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white" />
+        </div>
+        <div class="flex gap-2.5 pt-2">
+          <button type="button" data-close="modal-income" class="flex-1 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-xl transition">Hủy</button>
+          <button type="submit" class="flex-1 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl transition">Xác nhận cộng</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Transfer to Goal (Savings or PC) -->
+  <div id="modal-transfer" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl animate-fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="transfer-modal-title" class="text-lg font-bold text-slate-900">Nạp tiền vào mục tiêu</h3>
+        <button data-close="modal-transfer" class="text-slate-400 hover:text-slate-600 p-1">✕</button>
+      </div>
+      <form id="form-goal-transfer" class="space-y-4">
+        <input type="hidden" id="transfer-goal-type" value="savings" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nguồn tiền</label>
+          <select id="transfer-source" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
+            <option value="food">Chuyển từ Quỹ ăn uống khả dụng</option>
+            <option value="external">Nguồn tiền ngoài (Tiền thưởng / Gia đình cho riêng)</option>
+          </select>
+          <p id="transfer-balance-hint" class="text-xs text-slate-500 mt-1"></p>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Số tiền nạp (₫)</label>
+          <input type="number" id="transfer-amount" placeholder="VD: 100000" min="1000" step="1000" required
+            class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white" />
+          <p id="transfer-error" class="hidden text-xs text-rose-600 font-semibold mt-1.5"></p>
+        </div>
+        <div class="flex gap-2.5 pt-2">
+          <button type="button" data-close="modal-transfer" class="flex-1 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-xl transition">Hủy</button>
+          <button type="submit" class="flex-1 py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition">Xác nhận nạp</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Update Stocks -->
+  <div id="modal-stocks" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 sm:p-6 shadow-xl animate-fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-slate-900">📈 Cập nhật cổ phiếu</h3>
+        <button data-close="modal-stocks" class="text-slate-400 hover:text-slate-600 p-1">✕</button>
+      </div>
+      <form id="form-update-stocks" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Giá trị hiện tại (₫)</label>
+          <input type="number" id="stocks-input" min="0" step="1000" required
+            class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white" />
+        </div>
+        <div class="flex gap-2.5 pt-2">
+          <button type="button" data-close="modal-stocks" class="flex-1 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-xl transition">Hủy</button>
+          <button type="submit" class="flex-1 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition">Lưu giá trị</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Custom Confirmation Dialog -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 sm:p-6 shadow-xl animate-fade-in">
+      <h3 id="confirm-title" class="text-base font-bold text-slate-900">Xác nhận</h3>
+      <p id="confirm-message" class="text-sm text-slate-600 mt-2"></p>
+      <div class="flex gap-2.5 mt-5">
+        <button data-close="modal-confirm" class="flex-1 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-xl transition">Hủy</button>
+        <button id="confirm-ok-btn" class="flex-1 py-2.5 px-4 bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold rounded-xl transition">Đồng ý</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 max-w-[90vw]">
+    <span id="toast-icon" class="shrink-0">✅</span>
+    <span id="toast-text" class="truncate">Đã lưu</span>
+  </div>
+
+  <!-- ==================== JAVASCRIPT LOGIC ==================== -->
+  <script>
+    const STORAGE_KEY = 'qlct_personal_v3';
+    const LEGACY_KEY = 'qlct_personal_v2';
+    const SYNC_CONFIG_KEY = 'qlct_sync_config_v2';
+
+    // Default initial financial state
+    function getDefaultState() {
+      return {
+        foodBalance: 453600,
+        dailyLimit: 50000,
+        savings: 1233000,
+        savingsTarget: 1500000,
+        stocks: 330000,
+        pcFund: 0,
+        pcTarget: 1500000,
+        debts: [
+          {
+            id: 'debt_momo',
+            name: 'Ví trả sau MoMo',
+            amount: 232400,
+            dueDate: '10/01',
+            note: 'Đã trích dự phòng riêng từ quỹ 882k',
+            reserved: true,
+            paid: false
+          },
+          {
+            id: 'debt_shopee',
+            name: 'Ví trả sau Shopee',
+            amount: 196000,
+            dueDate: '01/02',
+            note: 'Đã trích dự phòng riêng từ quỹ 882k',
+            reserved: true,
+            paid: false
+          },
+          {
+            id: 'debt_loan',
+            name: 'Tiền mượn người thân (trả gốc)',
+            amount: 2000000,
+            dueDate: '24/01',
+            note: 'Khóa riêng biệt, tuyệt đối không tiêu vào',
+            reserved: false,
+            paid: false
+          }
+        ],
+        transactions: []
+      };
+    }
+
+    // 8 Quick-Add Menu items
+    const QUICK_MENU = [
+      { name: 'Cơm có thịt', price: 35000, icon: '🍖' },
+      { name: 'Xôi / Cơm chay', price: 15000, icon: '🍚' },
+      { name: 'Mì + 2 trứng', price: 9100, icon: '🍜' },
+      { name: 'Mì gói', price: 3500, icon: '🥡' },
+      { name: 'Trứng (1 quả)', price: 2800, icon: '🥚' },
+      { name: 'C sủi (thèm ngọt)', price: 2000, icon: '🍊' },
+      { name: 'Ăn vặt (Bánh kẹo)', price: 10000, icon: '🍪' },
+      { name: 'Nước ngọt', price: 10000, icon: '🥤' }
+    ];
+
+    // 4 Daily Meal Combos
+    const MEAL_COMBOS = [
+      {
+        id: 'combo_du_chat',
+        name: 'Combo Đủ Chất',
+        price: 52000,
+        desc: 'Trưa Xôi/Cơm chay (15k) + Tối Cơm có thịt (35k) + C sủi (2k)',
+        badge: 'Đủ dinh dưỡng'
+      },
+      {
+        id: 'combo_can_bang',
+        name: 'Combo Cân Bằng',
+        price: 46100,
+        desc: 'Trưa Cơm có thịt (35k) + Tối Mì gói 2 trứng (9.1k) + C sủi (2k)',
+        badge: 'Dưới 50k'
+      },
+      {
+        id: 'combo_an_vat',
+        name: 'Combo Thèm Vặt',
+        price: 34100,
+        desc: 'Trưa Xôi/Cơm chay (15k) + Tối Mì 2 trứng (9.1k) + Ăn vặt/Nước ngọt (10k)',
+        badge: 'Có đồ ăn vặt'
+      },
+      {
+        id: 'combo_tiet_kiem',
+        name: 'Combo Tiết Kiệm',
+        price: 26100,
+        desc: 'Trưa Xôi/Cơm chay (15k) + Tối Mì gói 2 trứng (9.1k) + C sủi (2k)',
+        badge: 'Tiết kiệm tối đa'
+      }
+    ];
+
+    let state = loadState();
+    let syncConfig = loadSyncConfig();
+    let currentTab = 'today';
+    let summaryMode = 'week'; // 'week' | 'month'
+    let weekOffset = 0;       // 0 = current week, -1 = last week
+    let monthOffset = 0;      // 0 = current month, -1 = last month
+    let lastRenderedDate = getTodayISO();
+    let pendingPurchase = null;
+    let confirmCallback = null;
+    let toastTimeout = null;
+    let autoSyncTimer = null;
+
+    // ==================== STORAGE & HELPERS ====================
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY);
+        if (!raw) return getDefaultState();
+        const parsed = JSON.parse(raw);
+        const merged = { ...getDefaultState(), ...parsed };
+        if (Array.isArray(merged.transactions)) {
+          merged.transactions = merged.transactions.map(t => ({
+            ...t,
+            category: t.category || 'food'
+          }));
+        }
+        return merged;
+      } catch (e) {
+        console.error('Lỗi đọc localStorage:', e);
+        return getDefaultState();
+      }
+    }
+
+    function saveState(triggerAutoSync = true) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (triggerAutoSync && syncConfig.autoSync && syncConfig.url) {
+          scheduleAutoSync();
+        }
+      } catch (e) {
+        console.error('Lỗi lưu localStorage:', e);
+      }
+    }
+
+    function loadSyncConfig() {
+      try {
+        const raw = localStorage.getItem(SYNC_CONFIG_KEY);
+        if (!raw) return { url: '', autoSync: false, lastSyncTime: null, lastStatus: 'idle', lastMsg: '' };
+        return { url: '', autoSync: false, lastSyncTime: null, lastStatus: 'idle', lastMsg: '', ...JSON.parse(raw) };
+      } catch (e) {
+        return { url: '', autoSync: false, lastSyncTime: null, lastStatus: 'idle', lastMsg: '' };
+      }
+    }
+
+    function saveSyncConfig() {
+      try {
+        localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig));
+      } catch (e) {
+        console.error('Lỗi lưu cấu hình sync:', e);
+      }
+    }
+
+    function formatVND(amount) {
+      const sign = amount < 0 ? '-' : '';
+      const absVal = Math.abs(Math.round(amount));
+      return sign + absVal.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '₫';
+    }
+
+    function formatShortK(amount) {
+      if (amount === 0) return '0';
+      if (amount >= 1000) {
+        const k = amount / 1000;
+        return (Number.isInteger(k) ? k : k.toFixed(1)) + 'k';
+      }
+      return String(amount);
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function toISO(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getTodayISO() {
+      return toISO(new Date());
+    }
+
+    function formatDisplayDate(isoStr) {
+      if (!isoStr) return '';
+      const [y, m, d] = isoStr.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function formatShortDate(isoStr) {
+      if (!isoStr) return '';
+      const [, m, d] = isoStr.split('-');
+      return `${d}/${m}`;
+    }
+
+    function showToast(message, icon = '✅') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-text').textContent = message;
+      document.getElementById('toast-icon').textContent = icon;
+      toast.classList.remove('hidden', 'toast-enter');
+      void toast.offsetWidth;
+      toast.classList.add('toast-enter');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 3000);
+    }
+
+    // ==================== CORE FINANCIAL CALCULATIONS ====================
+    function getFoodSpentToday() {
+      const today = getTodayISO();
+      return state.transactions
+        .filter(t => t.date === today && t.type === 'expense' && t.category === 'food')
+        .reduce((sum, t) => sum + t.amount, 0);
+    }
+
+    function getNonFoodSpentToday() {
+      const today = getTodayISO();
+      return state.transactions
+        .filter(t => t.date === today && t.type === 'expense' && t.category === 'non_food')
+        .reduce((sum, t) => sum + t.amount, 0);
+    }
+
+    function getRemainingToday() {
+      const spentFood = getFoodSpentToday();
+      return Math.min(Math.max(0, state.dailyLimit - spentFood), Math.max(0, state.foodBalance));
+    }
+
+    function getEffectiveDailyRateInfo() {
+      const todayDate = new Date(getTodayISO() + 'T00:00:00');
+      const dailyTotals = {};
+
+      state.transactions.forEach(t => {
+        if (t.type === 'expense' && t.category === 'food' && t.date) {
+          const txDate = new Date(t.date + 'T00:00:00');
+          const diffDays = Math.floor((todayDate - txDate) / (1000 * 60 * 60 * 24));
+          if (diffDays >= 0 && diffDays < 7) {
+            dailyTotals[t.date] = (dailyTotals[t.date] || 0) + t.amount;
+          }
+        }
+      });
+
+      const recordedDays = Object.keys(dailyTotals);
+      if (recordedDays.length === 0) {
+        return { rate: state.dailyLimit, isAverageUsed: false, daysCount: 0 };
+      }
+
+      const sum7Days = recordedDays.reduce((acc, d) => acc + dailyTotals[d], 0);
+      const avg7Days = Math.round(sum7Days / recordedDays.length);
+
+      if (avg7Days > state.dailyLimit) {
+        return { rate: avg7Days, isAverageUsed: true, daysCount: recordedDays.length };
+      }
+      return { rate: state.dailyLimit, isAverageUsed: false, daysCount: recordedDays.length };
+    }
+
+    function getSavingsDeficit() {
+      return Math.max(0, state.savingsTarget - state.savings);
+    }
+
+    function getUnpaidReservedDebtTotal() {
+      return state.debts
+        .filter(d => d.reserved && !d.paid)
+        .reduce((sum, d) => sum + d.amount, 0);
+    }
+
+    // ==================== PERIOD HELPERS (WEEK & MONTH) ====================
+    function getWeekDays(offsetWeeks = 0) {
+      const now = new Date();
+      now.setHours(0, 0, 0, 0);
+      const dayOfWeek = now.getDay(); // 0 = Sun, 1 = Mon ... 6 = Sat
+      const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+      const monday = new Date(now);
+      monday.setDate(now.getDate() + diffToMonday + offsetWeeks * 7);
+
+      const labels = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+      const days = [];
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(monday);
+        d.setDate(monday.getDate() + i);
+        days.push({
+          iso: toISO(d),
+          label: labels[i],
+          shortDate: formatShortDate(toISO(d))
+        });
+      }
+      return days;
+    }
+
+    function getTargetYearMonth(offsetMonths = 0) {
+      const now = new Date();
+      const target = new Date(now.getFullYear(), now.getMonth() + offsetMonths, 1);
+      return {
+        year: target.getFullYear(),
+        month: target.getMonth() + 1,
+        prefix: `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}`
+      };
+    }
+
+    // ==================== NAVIGATION ====================
+    function switchTab(tabName) {
+      currentTab = tabName;
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.classList.add('bg-blue-600', 'text-white', 'shadow-sm');
+          btn.classList.remove('text-slate-600', 'hover:bg-slate-100');
+        } else {
+          btn.classList.remove('bg-blue-600', 'text-white', 'shadow-sm');
+          btn.classList.add('text-slate-600', 'hover:bg-slate-100');
+        }
+      });
+
+      document.querySelectorAll('.mobile-tab-btn').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.classList.add('text-blue-600', 'bg-blue-50');
+          btn.classList.remove('text-slate-500');
+        } else {
+          btn.classList.remove('text-blue-600', 'bg-blue-50');
+          btn.classList.add('text-slate-500');
+        }
+      });
+
+      if (tabName === 'summary') {
+        renderSummary();
+      }
+    }
+
+    // ==================== RENDER FUNCTIONS ====================
+    function renderAll() {
+      renderHeaderDate();
+      renderDashboard();
+      renderSurplusBanner();
+      renderQuickMenu();
+      renderCombos();
+      renderSummary();
+      renderGoalsAndDebts();
+      renderHistory();
+      renderSyncUI();
+      document.getElementById('setting-daily-limit').value = state.dailyLimit;
+    }
+
+    function renderHeaderDate() {
+      const now = new Date();
+      const days = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+      const dayName = days[now.getDay()];
+      const d = String(now.getDate()).padStart(2, '0');
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const y = now.getFullYear();
+      document.getElementById('header-date').textContent = `${dayName}, ${d}/${m}/${y}`;
+    }
+
+    function renderDashboard() {
+      // Card 1: Food Balance & Dynamic Reserve Note
+      const foodBalanceEl = document.getElementById('dash-food-balance');
+      foodBalanceEl.textContent = formatVND(state.foodBalance);
+      foodBalanceEl.className = `text-2xl sm:text-3xl font-extrabold tracking-tight ${state.foodBalance < 0 ? 'text-rose-600' : 'text-slate-900'}`;
+
+      const unpaidReserved = getUnpaidReservedDebtTotal();
+      const reserveNoteEl = document.getElementById('dash-reserve-note');
+      if (unpaidReserved > 0) {
+        reserveNoteEl.textContent = `Đã tách riêng ${formatVND(unpaidReserved)} dự phòng trả ví`;
+      } else {
+        reserveNoteEl.textContent = 'Đã hoàn tất thanh toán các ví trả sau';
+      }
+
+      // Card 2: Today's Food Spending & Remaining
+      const foodSpent = getFoodSpentToday();
+      const nonFoodSpent = getNonFoodSpentToday();
+      const remainingToday = getRemainingToday();
+      const pct = state.dailyLimit > 0 ? Math.min(100, Math.round((foodSpent / state.dailyLimit) * 100)) : 100;
+
+      document.getElementById('dash-daily-limit-badge').textContent = `Hạn mức: ${formatVND(state.dailyLimit)}`;
+      document.getElementById('dash-spent-today').textContent = `Đã ăn: ${formatVND(foodSpent)}`;
+
+      const remEl = document.getElementById('dash-remaining-today');
+      remEl.textContent = formatVND(remainingToday);
+      if (remainingToday === 0 && (foodSpent > state.dailyLimit || state.foodBalance <= 0)) {
+        remEl.className = 'text-2xl font-extrabold text-rose-600';
+      } else if (remainingToday < 15000) {
+        remEl.className = 'text-2xl font-extrabold text-amber-600';
+      } else {
+        remEl.className = 'text-2xl font-extrabold text-emerald-600';
+      }
+
+      const barEl = document.getElementById('dash-today-bar');
+      barEl.style.width = `${pct}%`;
+      if (pct < 75) {
+        barEl.className = 'h-full bg-emerald-500 rounded-full transition-all duration-300';
+      } else if (pct <= 100) {
+        barEl.className = 'h-full bg-amber-500 rounded-full transition-all duration-300';
+      } else {
+        barEl.className = 'h-full bg-rose-500 rounded-full transition-all duration-300';
+      }
+
+      const nonFoodEl = document.getElementById('dash-nonfood-today');
+      if (nonFoodSpent > 0) {
+        nonFoodEl.textContent = `📦 Chi ngoài ăn uống hôm nay: ${formatVND(nonFoodSpent)}`;
+        nonFoodEl.classList.remove('hidden');
+      } else {
+        nonFoodEl.classList.add('hidden');
+      }
+
+      // Card 3: Days Left
+      const rateInfo = getEffectiveDailyRateInfo();
+      const daysLeft = state.foodBalance <= 0 ? 0 : Math.floor(state.foodBalance / rateInfo.rate);
+      const statusCard = document.getElementById('dash-status-card');
+      const daysBadge = document.getElementById('dash-days-badge');
+      const titleEl = document.getElementById('dash-family-title');
+      const descEl = document.getElementById('dash-family-desc');
+
+      daysBadge.textContent = `${daysLeft} ngày`;
+      descEl.textContent = rateInfo.isAverageUsed
+        ? `Tính theo TB 7 ngày gần nhất: ${formatVND(rateInfo.rate)}/ngày`
+        : `Tính theo hạn mức chuẩn: ${formatVND(rateInfo.rate)}/ngày`;
+
+      if (daysLeft <= 3) {
+        statusCard.className = 'bg-rose-50 border border-rose-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between transition-colors';
+        daysBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-600 text-white';
+        titleEl.textContent = 'Nên nhắn gia đình gửi thêm tiền';
+        titleEl.className = 'text-base font-bold text-rose-900 leading-snug';
+        descEl.className = 'text-xs text-rose-700 mt-1';
+      } else if (daysLeft <= 6) {
+        statusCard.className = 'bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between transition-colors';
+        daysBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-500 text-white';
+        titleEl.textContent = 'Sắp hết quỹ, chuẩn bị nhắn gia đình';
+        titleEl.className = 'text-base font-bold text-amber-900 leading-snug';
+        descEl.className = 'text-xs text-amber-700 mt-1';
+      } else {
+        statusCard.className = 'bg-emerald-50 border border-emerald-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between transition-colors';
+        daysBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white';
+        titleEl.textContent = 'Chưa cần xin thêm tiền';
+        titleEl.className = 'text-base font-bold text-emerald-900 leading-snug';
+        descEl.className = 'text-xs text-emerald-700 mt-1';
+      }
+
+      // Quick Daily Limit Switcher Bar
+      document.getElementById('dash-weekly-limit-chip').textContent = `Tuần: ${formatVND(state.dailyLimit * 7)}`;
+      document.querySelectorAll('.quick-limit-btn').forEach(btn => {
+        const val = parseInt(btn.dataset.limit, 10);
+        if (val === state.dailyLimit) {
+          btn.className = 'quick-limit-btn text-xs font-semibold px-3 py-1.5 rounded-xl border border-blue-600 bg-blue-600 text-white shadow-xs transition';
+        } else {
+          btn.className = 'quick-limit-btn text-xs font-semibold px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition';
+        }
+      });
+    }
+
+    function renderSurplusBanner() {
+      const banner = document.getElementById('surplus-banner');
+      const foodSpent = getFoodSpentToday();
+      const deficit = getSavingsDeficit();
+      const rawSurplus = state.dailyLimit - foodSpent;
+      const pushAmount = Math.min(rawSurplus, deficit, state.foodBalance);
+
+      if (foodSpent > 0 && pushAmount >= 1000) {
+        document.getElementById('surplus-banner-desc').textContent =
+          `Bạn đã ăn ${formatVND(foodSpent)} / ${formatVND(state.dailyLimit)}. Có thể đẩy ${formatVND(pushAmount)} dư sang bù thâm hụt tiết kiệm (còn thiếu ${formatVND(deficit)}).`;
+        const btn = document.getElementById('btn-push-surplus');
+        btn.textContent = `Đẩy ${formatVND(pushAmount)} sang bù thâm hụt`;
+        btn.dataset.amount = pushAmount;
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function renderQuickMenu() {
+      const container = document.getElementById('quick-menu-grid');
+      container.innerHTML = QUICK_MENU.map((item, idx) => `
+        <button type="button" data-menu-idx="${idx}"
+          class="quick-menu-btn group flex flex-col items-start justify-between p-3 rounded-xl bg-slate-50 hover:bg-blue-50 border border-slate-200/80 hover:border-blue-300 active:scale-95 transition text-left">
+          <div class="flex items-center justify-between w-full mb-1.5">
+            <span class="text-xl">${item.icon}</span>
+            <span class="text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-white text-slate-700 border border-slate-200 group-hover:border-blue-200 group-hover:text-blue-700">${formatVND(item.price)}</span>
+          </div>
+          <span class="text-xs sm:text-sm font-semibold text-slate-800 group-hover:text-blue-900 leading-tight">${escapeHTML(item.name)}</span>
+        </button>
+      `).join('');
+    }
+
+    function renderCombos(highlightId = null) {
+      const container = document.getElementById('combos-grid');
+      container.innerHTML = MEAL_COMBOS.map((combo, idx) => {
+        const isHighlighted = combo.id === highlightId;
+        return `
+          <div class="p-4 rounded-xl border transition flex flex-col justify-between ${isHighlighted ? 'bg-blue-50/70 border-blue-400 ring-2 ring-blue-200' : 'bg-slate-50/60 border-slate-200/80'}">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-sm font-bold text-slate-900">${escapeHTML(combo.name)}</h3>
+                <span class="text-xs font-extrabold text-blue-700 bg-blue-100/80 px-2 py-0.5 rounded-lg">${formatVND(combo.price)}</span>
+              </div>
+              <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">${escapeHTML(combo.desc)}</p>
+            </div>
+            <div class="mt-3.5 flex items-center justify-between">
+              <span class="text-[11px] font-medium text-slate-500">${escapeHTML(combo.badge)}</span>
+              <button type="button" data-combo-idx="${idx}"
+                class="combo-apply-btn text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-blue-600 active:scale-95 text-white transition">
+                Áp dụng combo
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== TAB 2: WEEKLY & MONTHLY SUMMARY ====================
+    function renderSummary() {
+      const btnWeek = document.getElementById('btn-mode-week');
+      const btnMonth = document.getElementById('btn-mode-month');
+      const weekView = document.getElementById('summary-week-view');
+      const monthView = document.getElementById('summary-month-view');
+
+      if (summaryMode === 'week') {
+        btnWeek.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-blue-600 shadow-xs transition';
+        btnMonth.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition';
+        weekView.classList.remove('hidden');
+        monthView.classList.add('hidden');
+        renderWeeklySummary();
+      } else {
+        btnMonth.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-blue-600 shadow-xs transition';
+        btnWeek.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition';
+        monthView.classList.remove('hidden');
+        weekView.classList.add('hidden');
+        renderMonthlySummary();
+      }
+    }
+
+    function renderWeeklySummary() {
+      const days = getWeekDays(weekOffset);
+      const startLabel = days[0].shortDate;
+      const endLabel = days[6].shortDate;
+      document.getElementById('summary-period-label').textContent =
+        weekOffset === 0 ? `Tuần này (${startLabel} - ${endLabel})` : `${startLabel} - ${endLabel}`;
+
+      const weeklyBudget = state.dailyLimit * 7;
+      let totalFoodWeek = 0;
+      let totalNonFoodWeek = 0;
+
+      const dayStats = days.map(day => {
+        const dayTxs = state.transactions.filter(t => t.date === day.iso);
+        const food = dayTxs.filter(t => t.type === 'expense' && t.category === 'food').reduce((s, t) => s + t.amount, 0);
+        const nonFood = dayTxs.filter(t => t.type === 'expense' && t.category === 'non_food').reduce((s, t) => s + t.amount, 0);
+        totalFoodWeek += food;
+        totalNonFoodWeek += nonFood;
+        return { ...day, food, nonFood, txs: dayTxs };
+      });
+
+      const remainingWeek = weeklyBudget - totalFoodWeek;
+      const pct = weeklyBudget > 0 ? Math.round((totalFoodWeek / weeklyBudget) * 100) : 0;
+
+      document.getElementById('week-limit-formula').textContent = `Hạn mức tuần = ${formatVND(state.dailyLimit)} × 7 ngày`;
+      document.getElementById('week-budget-total').textContent = formatVND(weeklyBudget);
+      document.getElementById('week-food-spent').textContent = formatVND(totalFoodWeek);
+
+      const remEl = document.getElementById('week-budget-rem');
+      remEl.textContent = formatVND(remainingWeek);
+      remEl.className = `text-base sm:text-lg font-extrabold ${remainingWeek < 0 ? 'text-rose-600' : 'text-emerald-600'}`;
+
+      document.getElementById('week-progress-pct').textContent = `${pct}%`;
+      const bar = document.getElementById('week-progress-bar');
+      bar.style.width = `${Math.min(100, pct)}%`;
+      const pill = document.getElementById('week-status-pill');
+      const adviceBox = document.getElementById('week-advice-box');
+
+      if (remainingWeek < 0) {
+        bar.className = 'h-full bg-rose-500 rounded-full transition-all duration-300';
+        pill.textContent = 'Vượt hạn mức tuần';
+        pill.className = 'text-xs font-bold px-3 py-1 rounded-full bg-rose-100 text-rose-700';
+        adviceBox.className = 'p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs sm:text-sm text-rose-900 leading-relaxed';
+        adviceBox.innerHTML = `⚠️ Tuần này bạn đã chi ăn uống vượt hạn mức <strong>${formatVND(Math.abs(remainingWeek))}</strong>. Hãy ưu tiên các món tiết kiệm (Mì + 2 trứng, Xôi/Cơm chay) để cân bằng lại quỹ.`;
+      } else if (pct >= 80) {
+        bar.className = 'h-full bg-amber-500 rounded-full transition-all duration-300';
+        pill.textContent = 'Sắp chạm trần tuần';
+        pill.className = 'text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-700';
+        adviceBox.className = 'p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs sm:text-sm text-amber-900 leading-relaxed';
+        adviceBox.innerHTML = `💡 Bạn đã dùng <strong>${pct}%</strong> hạn mức tuần, còn lại <strong>${formatVND(remainingWeek)}</strong> cho các bữa ăn còn lại trong tuần.`;
+      } else {
+        bar.className = 'h-full bg-emerald-500 rounded-full transition-all duration-300';
+        pill.textContent = 'Trong tầm kiểm soát';
+        pill.className = 'text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-700';
+        adviceBox.className = 'p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs sm:text-sm text-blue-900 leading-relaxed';
+        adviceBox.innerHTML = `✅ Quỹ tuần đang rất thoáng! Bạn còn dư <strong>${formatVND(remainingWeek)}</strong> trong hạn mức tuần${totalNonFoodWeek > 0 ? ` (ngoài ra có ${formatVND(totalNonFoodWeek)} chi đồ dùng khác)` : ''}. Hôm nào ăn nhẹ thì hôm sau hoàn toàn có thể tự thưởng thêm!`;
+      }
+
+      // 7-Day Bar Chart
+      const maxDayVal = Math.max(state.dailyLimit * 1.25, ...dayStats.map(d => d.food + d.nonFood), 10000);
+      const limitLineBottomPct = Math.min(100, Math.round((state.dailyLimit / maxDayVal) * 100));
+      const todayISO = getTodayISO();
+
+      const chartHtml = `
+        <div class="relative h-48 flex items-end justify-between gap-1.5 sm:gap-3 pt-6 pb-1 border-b border-slate-200">
+          <!-- Dashed Daily Limit Line -->
+          <div class="absolute left-0 right-0 border-t-2 border-dashed border-rose-400/80 pointer-events-none z-10 flex justify-end" style="bottom: ${limitLineBottomPct}%">
+            <span class="text-[10px] font-bold text-rose-600 bg-white/90 px-1 rounded -mt-4">${formatShortK(state.dailyLimit)}</span>
+          </div>
+
+          ${dayStats.map(d => {
+            const foodH = Math.round((d.food / maxDayVal) * 100);
+            const nonFoodH = Math.round((d.nonFood / maxDayVal) * 100);
+            const total = d.food + d.nonFood;
+            const isToday = d.iso === todayISO;
+            const foodColor = d.food > state.dailyLimit ? 'bg-rose-500' : 'bg-blue-500';
+            return `
+              <div class="flex-1 h-full flex flex-col items-center justify-end group relative">
+                <!-- Value label on top -->
+                <span class="text-[10px] font-bold text-slate-500 mb-1 ${total === 0 ? 'opacity-0' : ''}">${formatShortK(total)}</span>
+                <!-- Stacked Bar -->
+                <div class="w-full max-w-[34px] flex flex-col-reverse items-center justify-start rounded-t-lg overflow-hidden transition-all" style="height: ${Math.min(100, foodH + nonFoodH)}%">
+                  ${d.food > 0 ? `<div class="w-full ${foodColor} transition-all" style="height: ${total > 0 ? Math.round((d.food / total) * 100) : 0}%" title="Ăn uống: ${formatVND(d.food)}"></div>` : ''}
+                  ${d.nonFood > 0 ? `<div class="w-full bg-indigo-400 transition-all" style="height: ${total > 0 ? Math.round((d.nonFood / total) * 100) : 0}%" title="Đồ dùng: ${formatVND(d.nonFood)}"></div>` : ''}
+                </div>
+                ${isToday ? '<div class="w-1.5 h-1.5 rounded-full bg-blue-600 absolute -bottom-2.5"></div>' : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+        <div class="flex justify-between gap-1.5 sm:gap-3 mt-3">
+          ${dayStats.map(d => {
+            const isToday = d.iso === todayISO;
+            return `
+              <div class="flex-1 text-center">
+                <div class="text-xs font-bold ${isToday ? 'text-blue-600' : 'text-slate-700'}">${d.label}</div>
+                <div class="text-[10px] text-slate-400">${d.shortDate}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+      document.getElementById('week-chart-container').innerHTML = chartHtml;
+
+      // Daily Breakdown List
+      const activeDays = dayStats.filter(d => d.txs.length > 0).reverse();
+      const listEl = document.getElementById('week-days-list');
+      if (activeDays.length === 0) {
+        listEl.innerHTML = `<p class="text-sm text-slate-400 text-center py-6">Chưa có giao dịch nào trong tuần này.</p>`;
+      } else {
+        listEl.innerHTML = activeDays.map(d => `
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+            <div class="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-200/70">
+              <span class="text-xs sm:text-sm font-bold text-slate-900">${d.label}, ${formatDisplayDate(d.iso)}</span>
+              <div class="flex items-center gap-2 text-xs font-bold">
+                <span class="text-blue-600">Ăn: ${formatVND(d.food)}</span>
+                ${d.nonFood > 0 ? `<span class="text-indigo-600">Đồ dùng: ${formatVND(d.nonFood)}</span>` : ''}
+              </div>
+            </div>
+            <div class="space-y-1.5">
+              ${d.txs.map(t => {
+                const sign = t.type === 'expense' ? '-' : (t.type === 'income' ? '+' : '→');
+                const cls = t.type === 'expense' ? 'text-rose-600' : (t.type === 'income' ? 'text-emerald-600' : 'text-blue-600');
+                return `
+                  <div class="flex items-center justify-between text-xs gap-2">
+                    <span class="text-slate-700 truncate">${escapeHTML(t.name)}</span>
+                    <span class="font-semibold shrink-0 ${cls}">${sign}${formatVND(t.amount)}</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    function renderMonthlySummary() {
+      const { year, month, prefix } = getTargetYearMonth(monthOffset);
+      document.getElementById('summary-period-label').textContent =
+        monthOffset === 0 ? `Tháng ${month}/${year} (Hiện tại)` : `Tháng ${month}/${year}`;
+
+      const monthTxs = state.transactions.filter(t => t.date && t.date.startsWith(prefix));
+
+      let totalIncome = 0;
+      let totalFood = 0;
+      let totalNonFood = 0;
+      let totalSaved = 0;
+      const foodByDay = {};
+      const expensesList = [];
+
+      monthTxs.forEach(t => {
+        if (t.type === 'income') {
+          totalIncome += t.amount;
+          if (t.target === 'savings' || t.target === 'pc') {
+            totalSaved += t.amount;
+          } else if (t.autoSavingsAmount > 0) {
+            totalSaved += t.autoSavingsAmount;
+          }
+        } else if (t.type === 'expense') {
+          expensesList.push(t);
+          if (t.category === 'non_food') {
+            totalNonFood += t.amount;
+          } else {
+            totalFood += t.amount;
+            foodByDay[t.date] = (foodByDay[t.date] || 0) + t.amount;
+          }
+        } else if (t.type === 'transfer_savings' || t.type === 'transfer_pc') {
+          totalSaved += t.amount;
+        }
+      });
+
+      const netCashflow = totalIncome - (totalFood + totalNonFood);
+
+      document.getElementById('month-income').textContent = formatVND(totalIncome);
+      document.getElementById('month-food').textContent = formatVND(totalFood);
+      document.getElementById('month-nonfood').textContent = formatVND(totalNonFood);
+      document.getElementById('month-saved').textContent = formatVND(totalSaved);
+
+      const netEl = document.getElementById('month-net');
+      netEl.textContent = (netCashflow > 0 ? '+' : '') + formatVND(netCashflow);
+      netEl.className = `text-lg font-extrabold mt-1 block ${netCashflow >= 0 ? 'text-emerald-600' : 'text-rose-600'}`;
+
+      // Behavior stats
+      const recordedDayKeys = Object.keys(foodByDay);
+      const avgFood = recordedDayKeys.length > 0 ? Math.round(totalFood / recordedDayKeys.length) : 0;
+      const overDays = recordedDayKeys.filter(d => foodByDay[d] > state.dailyLimit).length;
+
+      let maxDayDate = null;
+      let maxDayAmt = 0;
+      recordedDayKeys.forEach(d => {
+        if (foodByDay[d] > maxDayAmt) {
+          maxDayAmt = foodByDay[d];
+          maxDayDate = d;
+        }
+      });
+
+      document.getElementById('month-avg-food').textContent = formatVND(avgFood);
+      document.getElementById('month-recorded-days').textContent = `${recordedDayKeys.length} ngày có ghi chép`;
+      document.getElementById('month-over-days').textContent = `${overDays} ngày`;
+      document.getElementById('month-limit-ref').textContent = `So với hạn mức ${formatVND(state.dailyLimit)}/ngày`;
+      document.getElementById('month-max-day-amt').textContent = formatVND(maxDayAmt);
+      document.getElementById('month-max-day-date').textContent = maxDayDate ? `Ngày ${formatDisplayDate(maxDayDate)}` : 'Chưa có dữ liệu';
+
+      // Allocation Ratio Bar
+      const totalOut = totalFood + totalNonFood + totalSaved;
+      const ratioBar = document.getElementById('month-ratio-bar');
+      const ratioLegend = document.getElementById('month-ratio-legend');
+
+      if (totalOut === 0) {
+        ratioBar.innerHTML = `<div class="w-full h-full bg-slate-100"></div>`;
+        ratioLegend.innerHTML = `<span class="text-slate-400">Chưa có dữ liệu chi tiêu hoặc tiết kiệm trong tháng này.</span>`;
+      } else {
+        const pFood = Math.round((totalFood / totalOut) * 100);
+        const pNonFood = Math.round((totalNonFood / totalOut) * 100);
+        const pSaved = Math.max(0, 100 - pFood - pNonFood);
+
+        ratioBar.innerHTML = `
+          ${pFood > 0 ? `<div class="h-full bg-blue-500 transition-all" style="width: ${pFood}%" title="Ăn uống: ${pFood}%"></div>` : ''}
+          ${pNonFood > 0 ? `<div class="h-full bg-indigo-500 transition-all" style="width: ${pNonFood}%" title="Đồ dùng: ${pNonFood}%"></div>` : ''}
+          ${pSaved > 0 ? `<div class="h-full bg-emerald-500 transition-all" style="width: ${pSaved}%" title="Tiết kiệm/PC: ${pSaved}%"></div>` : ''}
+        `;
+        ratioLegend.innerHTML = `
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span> Ăn uống: <strong>${pFood}%</strong> (${formatVND(totalFood)})</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span> Đồ dùng: <strong>${pNonFood}%</strong> (${formatVND(totalNonFood)})</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Tiết kiệm/PC: <strong>${pSaved}%</strong> (${formatVND(totalSaved)})</span>
+        `;
+      }
+
+      // Top 5 Largest Expenses
+      const topEl = document.getElementById('month-top-expenses');
+      const top5 = expensesList.sort((a, b) => b.amount - a.amount).slice(0, 5);
+      if (top5.length === 0) {
+        topEl.innerHTML = `<p class="text-sm text-slate-400 text-center py-6">Chưa có khoản chi nào trong tháng này.</p>`;
+      } else {
+        topEl.innerHTML = top5.map((t, i) => `
+          <div class="py-2.5 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-6 h-6 rounded-full bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center shrink-0">${i + 1}</span>
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-slate-800 truncate">${escapeHTML(t.name)}</div>
+                <div class="text-[11px] text-slate-400">${formatDisplayDate(t.date)} • ${t.category === 'non_food' ? 'Đồ dùng / Khác' : 'Ăn uống'}</div>
+              </div>
+            </div>
+            <span class="text-sm font-bold text-rose-600 shrink-0">-${formatVND(t.amount)}</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    function renderGoalsAndDebts() {
+      const unpaidReserved = getUnpaidReservedDebtTotal();
+      document.getElementById('debts-reserve-badge').textContent = unpaidReserved > 0
+        ? `Dự phòng ví: ${formatVND(unpaidReserved)}`
+        : 'Đã trả hết ví trả sau';
+
+      const debtsContainer = document.getElementById('debts-list');
+      debtsContainer.innerHTML = state.debts.map(debt => `
+        <div class="p-3.5 rounded-xl border transition flex items-start sm:items-center justify-between gap-3 ${debt.paid ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-slate-200'}">
+          <div class="flex items-start gap-3">
+            <input type="checkbox" data-debt-id="${debt.id}" ${debt.paid ? 'checked' : ''}
+              class="debt-checkbox mt-1 w-5 h-5 rounded-md border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer" />
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-sm font-bold ${debt.paid ? 'line-through text-slate-500' : 'text-slate-900'}">${escapeHTML(debt.name)}</span>
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${debt.paid ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-50 text-rose-700'}">
+                  ${debt.paid ? (debt.reserved ? 'Đã trả' : 'Đã trả gốc') : 'Hạn: ' + escapeHTML(debt.dueDate)}
+                </span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">${escapeHTML(debt.note)}</p>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <span class="text-sm sm:text-base font-extrabold ${debt.paid ? 'text-slate-400 line-through' : 'text-slate-900'}">${formatVND(debt.amount)}</span>
+          </div>
+        </div>
+      `).join('');
+
+      // Savings
+      const savPct = Math.min(100, Math.round((state.savings / state.savingsTarget) * 100));
+      const savDeficit = getSavingsDeficit();
+      document.getElementById('savings-current').textContent = formatVND(state.savings);
+      document.getElementById('savings-percent').textContent = `${savPct}%`;
+      document.getElementById('savings-bar').style.width = `${savPct}%`;
+      document.getElementById('savings-deficit').textContent = savDeficit > 0
+        ? `Còn thiếu ${formatVND(savDeficit)} để lấp đầy`
+        : '🎉 Đã lấp đầy khoản thâm hụt tiết kiệm!';
+      document.getElementById('savings-deficit').className = savDeficit > 0
+        ? 'text-xs text-amber-600 font-medium mt-1'
+        : 'text-xs text-emerald-600 font-semibold mt-1';
+
+      // PC Fund
+      const pcPct = Math.min(100, Math.round((state.pcFund / state.pcTarget) * 100));
+      const pcRem = Math.max(0, state.pcTarget - state.pcFund);
+      document.getElementById('pc-current').textContent = formatVND(state.pcFund);
+      document.getElementById('pc-percent').textContent = `${pcPct}%`;
+      document.getElementById('pc-bar').style.width = `${pcPct}%`;
+      document.getElementById('pc-remaining').textContent = pcRem > 0
+        ? `Còn thiếu ${formatVND(pcRem)}`
+        : '🎉 Đã đủ tiền nâng cấp RAM / SSD!';
+
+      // Stocks
+      document.getElementById('stocks-value').textContent = formatVND(state.stocks);
+    }
+
+    function renderHistory() {
+      const container = document.getElementById('history-list');
+      document.getElementById('history-count').textContent = `${state.transactions.length} giao dịch`;
+
+      if (state.transactions.length === 0) {
+        container.innerHTML = `
+          <div class="py-8 text-center text-slate-400 text-sm">
+            Chưa có giao dịch nào được ghi lại.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = state.transactions.map(t => {
+        const isExpense = t.type === 'expense';
+        const isIncome = t.type === 'income';
+        const sign = isExpense ? '-' : (isIncome ? '+' : '→');
+        const colorClass = isExpense ? 'text-rose-600' : (isIncome ? 'text-emerald-600' : 'text-blue-600');
+        const timeStr = new Date(t.timestamp).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+        const catBadge = isExpense
+          ? (t.category === 'non_food'
+            ? '<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">Đồ dùng/Khác</span>'
+            : '<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">Ăn uống</span>')
+          : '';
+
+        return `
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-sm font-semibold text-slate-800 break-words">${escapeHTML(t.name)}</span>
+                ${catBadge}
+              </div>
+              <div class="text-xs text-slate-400 mt-0.5">${formatDisplayDate(t.date)} • ${timeStr}</div>
+            </div>
+            <div class="flex items-center gap-2.5 shrink-0">
+              <span class="text-sm font-bold ${colorClass}">${sign}${formatVND(t.amount)}</span>
+              <button type="button" data-undo-id="${t.id}" title="Hoàn tác giao dịch này"
+                class="undo-tx-btn text-xs font-medium text-slate-400 hover:text-rose-600 px-2 py-1 rounded-lg hover:bg-rose-50 transition">
+                Hoàn tác
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderSyncUI() {
+      document.getElementById('sync-url-input').value = syncConfig.url || '';
+      document.getElementById('sync-auto-toggle').checked = !!syncConfig.autoSync;
+
+      const badge = document.getElementById('sync-status-badge');
+      const dot = document.getElementById('header-sync-dot');
+      const msgEl = document.getElementById('sync-last-msg');
+
+      if (!syncConfig.url) {
+        badge.textContent = 'Chưa kết nối';
+        badge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 self-start sm:self-auto';
+        dot.classList.add('hidden');
+        msgEl.textContent = '';
+        return;
+      }
+
+      dot.classList.remove('hidden');
+      if (syncConfig.lastStatus === 'syncing') {
+        badge.textContent = 'Đang đồng bộ...';
+        badge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-100 text-blue-700 self-start sm:self-auto';
+        dot.className = 'w-2 h-2 rounded-full bg-blue-500 animate-pulse shrink-0';
+      } else if (syncConfig.lastStatus === 'ok') {
+        badge.textContent = 'Đã đồng bộ';
+        badge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 self-start sm:self-auto';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+      } else if (syncConfig.lastStatus === 'error') {
+        badge.textContent = 'Lỗi đồng bộ';
+        badge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-rose-100 text-rose-700 self-start sm:self-auto';
+        dot.className = 'w-2 h-2 rounded-full bg-rose-500 shrink-0';
+      } else {
+        badge.textContent = 'Sẵn sàng';
+        badge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 self-start sm:self-auto';
+        dot.className = 'w-2 h-2 rounded-full bg-slate-400 shrink-0';
+      }
+
+      msgEl.textContent = syncConfig.lastMsg || '';
+    }
+
+    // ==================== CORE ACTIONS ====================
+    function updateDailyLimit(newLimit) {
+      if (isNaN(newLimit) || newLimit < 10000) return;
+      state.dailyLimit = newLimit;
+      saveState();
+      renderAll();
+      showToast(`Đã đổi hạn mức ngày thành ${formatVND(newLimit)} (Tuần: ${formatVND(newLimit * 7)})`, '⚡');
+    }
+
+    function addExpense(name, amount, category = 'food') {
+      const tx = {
+        id: 'tx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        date: getTodayISO(),
+        timestamp: Date.now(),
+        type: 'expense',
+        category: category,
+        name: name,
+        amount: amount,
+        target: 'food'
+      };
+      state.foodBalance -= amount;
+      state.transactions.unshift(tx);
+      saveState();
+      renderAll();
+      const icon = category === 'non_food' ? '📦' : '🍽️';
+      showToast(`Đã trừ ${formatVND(amount)} (${name})`, icon);
+    }
+
+    function suggestSmartCombo() {
+      const remToday = getRemainingToday();
+      const banner = document.getElementById('smart-combo-banner');
+
+      if (remToday <= 0) {
+        banner.innerHTML = `
+          <div>⚠️ Hôm nay bạn đã hết hạn mức còn lại (<strong>0₫</strong>). Nếu vẫn cần ăn, hãy ưu tiên món rẻ nhất như <strong>Mì gói (3.500₫)</strong> hoặc <strong>Mì + 2 trứng (9.100₫)</strong>.</div>
+        `;
+        banner.classList.remove('hidden');
+        renderCombos(null);
+        return;
+      }
+
+      const sortedCombos = [...MEAL_COMBOS].sort((a, b) => b.price - a.price);
+      const bestCombo = sortedCombos.find(c => c.price <= remToday);
+
+      if (bestCombo) {
+        banner.innerHTML = `
+          <div>💡 Hôm nay bạn còn được tiêu <strong>${formatVND(remToday)}</strong>. Gợi ý phù hợp nhất là <strong>${escapeHTML(bestCombo.name)} (${formatVND(bestCombo.price)})</strong>.</div>
+        `;
+        banner.classList.remove('hidden');
+        renderCombos(bestCombo.id);
+      } else {
+        const fittingItems = QUICK_MENU
+          .map((item, idx) => ({ ...item, idx }))
+          .filter(item => item.price <= remToday)
+          .sort((a, b) => b.price - a.price);
+
+        if (fittingItems.length > 0) {
+          const buttonsHtml = fittingItems.map(item => `
+            <button type="button" data-menu-idx="${item.idx}" class="quick-menu-btn inline-flex items-center gap-1.5 bg-white hover:bg-blue-100 border border-blue-200 text-blue-900 text-xs font-semibold px-3 py-1.5 rounded-lg transition">
+              <span>${item.icon}</span> ${escapeHTML(item.name)} (${formatVND(item.price)})
+            </button>
+          `).join('');
+          banner.innerHTML = `
+            <div>💡 Hôm nay bạn chỉ còn <strong>${formatVND(remToday)}</strong> (không đủ cho các combo cả ngày). Hãy chọn các <strong>món lẻ vừa túi tiền</strong> sau:</div>
+            <div class="flex flex-wrap gap-2 pt-1">${buttonsHtml}</div>
+          `;
+        } else {
+          banner.innerHTML = `
+            <div>⚠️ Bạn chỉ còn <strong>${formatVND(remToday)}</strong>, thấp hơn cả món rẻ nhất trong thực đơn (C sủi 2.000₫).</div>
+          `;
+        }
+        banner.classList.remove('hidden');
+        renderCombos(null);
+      }
+    }
+
+    // ==================== PURCHASE CHECKER ====================
+    function handleCheckPurchase(e) {
+      e.preventDefault();
+      const name = document.getElementById('check-name').value.trim();
+      const price = parseInt(document.getElementById('check-price').value, 10);
+      const category = document.querySelector('input[name="check-cat"]:checked').value;
+      if (!name || isNaN(price) || price <= 0) return;
+
+      const remToday = getRemainingToday();
+      const rateInfo = getEffectiveDailyRateInfo();
+      const safeThreshold = rateInfo.rate * 3;
+      const balanceBefore = state.foodBalance;
+      const balanceAfter = balanceBefore - price;
+      const daysBefore = balanceBefore <= 0 ? 0 : Math.floor(balanceBefore / rateInfo.rate);
+      const daysAfter = balanceAfter <= 0 ? 0 : Math.floor(balanceAfter / rateInfo.rate);
+      const isOverBalance = price > balanceBefore;
+
+      let status = '';
+      let cardStyle = '';
+      let badgeStyle = '';
+      let advice = '';
+
+      if (isOverBalance) {
+        status = 'KHÔNG ĐỦ SỐ DƯ';
+        cardStyle = 'bg-rose-50 border-rose-200 text-rose-900';
+        badgeStyle = 'bg-rose-600 text-white';
+        advice = `Giá món này (<strong>${formatVND(price)}</strong>) vượt quá toàn bộ Quỹ ăn khả dụng hiện có (<strong>${formatVND(Math.max(0, balanceBefore))}</strong>). Không thể chốt mua lúc này.`;
+      } else if (balanceAfter < safeThreshold) {
+        status = 'KHOAN MUA';
+        cardStyle = 'bg-rose-50 border-rose-200 text-rose-900';
+        badgeStyle = 'bg-rose-600 text-white';
+        advice = `Không nên mua lúc này! Nếu mua, quỹ khả dụng sẽ tụt xuống <strong>${formatVND(balanceAfter)}</strong> (dưới mức an toàn 3 ngày là ${formatVND(safeThreshold)} tính theo ${formatVND(rateInfo.rate)}/ngày). Hãy chờ gia đình gửi thêm tiền nhé.`;
+      } else if (category === 'non_food' || price <= remToday) {
+        status = 'MUA ĐƯỢC';
+        cardStyle = 'bg-emerald-50 border-emerald-200 text-emerald-900';
+        badgeStyle = 'bg-emerald-600 text-white';
+        advice = category === 'non_food'
+          ? `Món đồ dùng này không làm ảnh hưởng đến hạn mức ăn hôm nay và quỹ sau khi mua vẫn an toàn (còn trụ được <strong>${daysAfter} ngày</strong>). Bạn có thể chốt đơn!`
+          : `Món này nằm gọn trong hạn mức ăn uống còn lại hôm nay (${formatVND(remToday)}) và quỹ sau khi mua vẫn an toàn (còn <strong>${daysAfter} ngày</strong>). Bạn có thể thoải mái chốt đơn!`;
+      } else {
+        status = 'CÂN NHẮC / CẮT BỮA KHÁC';
+        cardStyle = 'bg-amber-50 border-amber-200 text-amber-900';
+        badgeStyle = 'bg-amber-500 text-white';
+        const overToday = Math.max(0, price - remToday);
+        advice = `Mua món này sẽ làm vượt hạn mức ăn hôm nay thêm <strong>${formatVND(overToday)}</strong>, nhưng quỹ tổng vẫn còn đủ ${daysAfter} ngày. Nếu vẫn muốn mua, hãy ăn bù bằng <strong>Mì + 2 trứng (9.100₫)</strong> bữa tối hoặc giảm chi ngày mai.`;
+      }
+
+      pendingPurchase = isOverBalance ? null : { name, price, category };
+
+      const resultEl = document.getElementById('check-result');
+      resultEl.innerHTML = `
+        <div class="p-4 sm:p-5 rounded-2xl border ${cardStyle}">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <span class="text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full ${badgeStyle}">${status}</span>
+            <span class="text-sm font-bold">${escapeHTML(name)} — ${formatVND(price)}</span>
+          </div>
+          <p class="text-sm leading-relaxed">${advice}</p>
+
+          <div class="grid grid-cols-2 gap-3 mt-4 pt-4 border-t border-black/10 text-xs sm:text-sm">
+            <div>
+              <span class="opacity-75 block">Số dư quỹ khả dụng:</span>
+              <span class="font-bold">${formatVND(balanceBefore)} → ${formatVND(balanceAfter)}</span>
+            </div>
+            <div>
+              <span class="opacity-75 block">Số ngày trụ được:</span>
+              <span class="font-bold">${daysBefore} ngày → ${daysAfter} ngày</span>
+            </div>
+          </div>
+
+          <div class="mt-4 flex justify-end">
+            <button type="button" id="btn-confirm-checked-purchase" ${isOverBalance ? 'disabled' : ''}
+              class="${isOverBalance ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-slate-900 hover:bg-slate-800 active:scale-95 text-white'} text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl transition">
+              ${isOverBalance ? 'Không đủ số dư để chốt mua' : 'Chốt mua & Trừ vào quỹ'}
+            </button>
+          </div>
+        </div>
+      `;
+      resultEl.classList.remove('hidden');
+
+      if (!isOverBalance) {
+        document.getElementById('btn-confirm-checked-purchase').addEventListener('click', () => {
+          if (!pendingPurchase) return;
+          if (pendingPurchase.price > state.foodBalance) {
+            showToast('Số dư quỹ ăn không đủ để mua món này!', '⚠️');
+            return;
+          }
+          addExpense(pendingPurchase.name, pendingPurchase.price, pendingPurchase.category);
+          pendingPurchase = null;
+          document.getElementById('check-name').value = '';
+          document.getElementById('check-price').value = '';
+          resultEl.classList.add('hidden');
+        });
+      }
+    }
+
+    // ==================== INCOME & SEMI-AUTO SAVINGS ====================
+    function updateIncomeAutoSavingsUI() {
+      const target = document.getElementById('income-target').value;
+      const box = document.getElementById('income-auto-savings-box');
+      const deficit = getSavingsDeficit();
+
+      if (target === 'food' && deficit > 0) {
+        box.classList.remove('hidden');
+        document.getElementById('income-deficit-hint').textContent = `Khoản thâm hụt tiết kiệm còn lại: ${formatVND(deficit)}`;
+        const amount = parseInt(document.getElementById('income-amount').value, 10) || 0;
+        const suggested = Math.min(Math.round((amount * 0.1) / 1000) * 1000, deficit);
+        document.getElementById('income-auto-savings-amount').value = suggested > 0 ? suggested : '';
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+
+    function openIncomeModal() {
+      document.getElementById('income-amount').value = '';
+      document.getElementById('income-target').value = 'food';
+      document.getElementById('income-auto-savings-check').checked = true;
+      document.getElementById('income-auto-savings-amount-wrap').classList.remove('hidden');
+      updateIncomeAutoSavingsUI();
+      document.getElementById('modal-income').classList.remove('hidden');
+      setTimeout(() => document.getElementById('income-amount').focus(), 50);
+    }
+
+    function handleAddIncome(e) {
+      e.preventDefault();
+      const amount = parseInt(document.getElementById('income-amount').value, 10);
+      const target = document.getElementById('income-target').value;
+      const note = document.getElementById('income-note').value.trim() || 'Gia đình trợ cấp';
+      if (isNaN(amount) || amount <= 0) return;
+
+      const deficit = getSavingsDeficit();
+      const autoCheck = document.getElementById('income-auto-savings-check').checked;
+      let autoSavingsAmount = 0;
+
+      if (target === 'food' && deficit > 0 && autoCheck) {
+        const rawAuto = parseInt(document.getElementById('income-auto-savings-amount').value, 10) || 0;
+        autoSavingsAmount = Math.max(0, Math.min(rawAuto, amount, deficit));
+      }
+
+      let targetLabel = '';
+      if (target === 'food') {
+        state.foodBalance += (amount - autoSavingsAmount);
+        state.savings += autoSavingsAmount;
+        targetLabel = autoSavingsAmount > 0
+          ? `Quỹ ăn +${formatVND(amount - autoSavingsAmount)}, Bù tiết kiệm +${formatVND(autoSavingsAmount)}`
+          : 'Quỹ ăn uống';
+      } else if (target === 'savings') {
+        state.savings += amount;
+        targetLabel = 'Quỹ tiết kiệm';
+      } else if (target === 'pc') {
+        state.pcFund += amount;
+        targetLabel = 'Quỹ nâng cấp PC';
+      }
+
+      state.transactions.unshift({
+        id: 'tx_' + Date.now(),
+        date: getTodayISO(),
+        timestamp: Date.now(),
+        type: 'income',
+        category: 'income',
+        name: `${note} (${targetLabel})`,
+        amount: amount,
+        target: target,
+        autoSavingsAmount: autoSavingsAmount
+      });
+
+      saveState();
+      renderAll();
+      closeModal('modal-income');
+      showToast(`Đã nhận ${formatVND(amount)} (${targetLabel})`, '💰');
+    }
+
+    // ==================== GOAL TRANSFERS ====================
+    function openTransferModal(goalType) {
+      document.getElementById('transfer-goal-type').value = goalType;
+      document.getElementById('transfer-amount').value = '';
+      document.getElementById('transfer-error').classList.add('hidden');
+      document.getElementById('transfer-modal-title').textContent = goalType === 'savings'
+        ? '🛡️ Nạp tiền bù Quỹ tiết kiệm'
+        : '💻 Nạp tiền vào Quỹ nâng cấp PC';
+      document.getElementById('transfer-balance-hint').textContent = `Số dư Quỹ ăn hiện có: ${formatVND(state.foodBalance)}`;
+      document.getElementById('modal-transfer').classList.remove('hidden');
+      setTimeout(() => document.getElementById('transfer-amount').focus(), 50);
+    }
+
+    function executeGoalTransfer(goalType, source, amount, customLabel = null) {
+      if (source === 'food') {
+        state.foodBalance -= amount;
+      }
+      if (goalType === 'savings') {
+        state.savings += amount;
+      } else {
+        state.pcFund += amount;
+      }
+
+      const goalName = goalType === 'savings' ? 'Quỹ tiết kiệm' : 'Quỹ nâng cấp PC';
+      const sourceName = source === 'food' ? 'từ Quỹ ăn' : 'từ Nguồn ngoài';
+
+      state.transactions.unshift({
+        id: 'tx_' + Date.now(),
+        date: getTodayISO(),
+        timestamp: Date.now(),
+        type: goalType === 'savings' ? 'transfer_savings' : 'transfer_pc',
+        category: 'transfer',
+        name: customLabel || `Nạp ${goalName} (${sourceName})`,
+        amount: amount,
+        target: goalType,
+        source: source
+      });
+
+      saveState();
+      renderAll();
+      showToast(`Đã nạp ${formatVND(amount)} vào ${goalName}`, '🎯');
+    }
+
+    function handleGoalTransfer(e) {
+      e.preventDefault();
+      const goalType = document.getElementById('transfer-goal-type').value;
+      const source = document.getElementById('transfer-source').value;
+      const amount = parseInt(document.getElementById('transfer-amount').value, 10);
+      const errEl = document.getElementById('transfer-error');
+
+      if (isNaN(amount) || amount <= 0) {
+        errEl.textContent = 'Vui lòng nhập số tiền lớn hơn 0₫.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      if (source === 'food' && amount > state.foodBalance) {
+        errEl.textContent = `Số tiền vượt quá Quỹ ăn hiện có (${formatVND(Math.max(0, state.foodBalance))})!`;
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      errEl.classList.add('hidden');
+      executeGoalTransfer(goalType, source, amount);
+      closeModal('modal-transfer');
+    }
+
+    // ==================== UNDO TRANSACTION ====================
+    function undoTransaction(id) {
+      const idx = state.transactions.findIndex(t => t.id === id);
+      if (idx === -1) return;
+      const tx = state.transactions[idx];
+
+      if (tx.type === 'expense') {
+        state.foodBalance += tx.amount;
+      } else if (tx.type === 'income') {
+        const autoSav = tx.autoSavingsAmount || 0;
+        if (tx.target === 'food') {
+          state.foodBalance -= (tx.amount - autoSav);
+          state.savings -= autoSav;
+        } else if (tx.target === 'savings') {
+          state.savings -= tx.amount;
+        } else if (tx.target === 'pc') {
+          state.pcFund -= tx.amount;
+        }
+      } else if (tx.type === 'transfer_savings') {
+        state.savings -= tx.amount;
+        if (tx.source === 'food') state.foodBalance += tx.amount;
+      } else if (tx.type === 'transfer_pc') {
+        state.pcFund -= tx.amount;
+        if (tx.source === 'food') state.foodBalance += tx.amount;
+      }
+
+      state.transactions.splice(idx, 1);
+      saveState();
+      renderAll();
+      showToast('Đã hoàn tác giao dịch và cập nhật số dư', '↩️');
+    }
+
+    // ==================== GOOGLE SHEETS SYNC ====================
+    function scheduleAutoSync() {
+      clearTimeout(autoSyncTimer);
+      autoSyncTimer = setTimeout(() => {
+        pushToSheets(true);
+      }, 1200);
+    }
+
+    async function pushToSheets(isAuto = false) {
+      const inputUrl = document.getElementById('sync-url-input').value.trim();
+      if (!isAuto && inputUrl) {
+        syncConfig.url = inputUrl;
+        saveSyncConfig();
+      }
+      if (!syncConfig.url) {
+        if (!isAuto) showToast('Vui lòng nhập URL Google Apps Script trước!', '⚠️');
+        return;
+      }
+      syncConfig.lastStatus = 'syncing';
+      renderSyncUI();
+
+      try {
+        const res = await fetch(syncConfig.url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(state)
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const nowStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        syncConfig.lastStatus = 'ok';
+        syncConfig.lastSyncTime = Date.now();
+        syncConfig.lastMsg = `Đẩy lên Sheet thành công lúc ${nowStr}`;
+        saveSyncConfig();
+        renderSyncUI();
+        if (!isAuto) showToast('Đã lưu URL & đẩy dữ liệu lên Google Sheets!', '☁️');
+      } catch (err) {
+        console.error('Lỗi đẩy Sheets:', err);
+        syncConfig.lastStatus = 'error';
+        syncConfig.lastMsg = 'Lỗi khi đẩy lên Sheet. Kiểm tra lại URL và quyền truy cập "Bất kỳ ai".';
+        saveSyncConfig();
+        renderSyncUI();
+        if (!isAuto) showToast('Lỗi đồng bộ lên Sheets!', '❌');
+      }
+    }
+
+    async function pullFromSheets() {
+      const inputUrl = document.getElementById('sync-url-input').value.trim();
+      if (inputUrl) {
+        syncConfig.url = inputUrl;
+        saveSyncConfig();
+      }
+      if (!syncConfig.url) {
+        showToast('Vui lòng nhập URL Google Apps Script trước!', '⚠️');
+        return;
+      }
+      syncConfig.lastStatus = 'syncing';
+      renderSyncUI();
+
+      try {
+        const res = await fetch(syncConfig.url, { method: 'GET' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const text = await res.text();
+        const parsed = JSON.parse(text);
+        if (!parsed || typeof parsed.foodBalance !== 'number') {
+          throw new Error('Sheets chưa có dữ liệu hợp lệ');
+        }
+        state = { ...getDefaultState(), ...parsed };
+        saveState(false);
+        const nowStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        syncConfig.lastStatus = 'ok';
+        syncConfig.lastSyncTime = Date.now();
+        syncConfig.lastMsg = `Kéo dữ liệu từ Sheet thành công lúc ${nowStr}`;
+        saveSyncConfig();
+        renderAll();
+        showToast('Đã đồng bộ dữ liệu từ Google Sheets!', '⬇️');
+      } catch (err) {
+        console.error('Lỗi kéo Sheets:', err);
+        syncConfig.lastStatus = 'error';
+        syncConfig.lastMsg = 'Không thể kéo dữ liệu (Sheet đang trống hoặc URL sai).';
+        saveSyncConfig();
+        renderSyncUI();
+        showToast('Lỗi kéo dữ liệu từ Sheets!', '❌');
+      }
+    }
+
+    // ==================== BACKUP & MODALS ====================
+    function exportBackup() {
+      const dataStr = JSON.stringify(state, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `so_chi_tieu_v3_${getTodayISO()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Đã tải xuống file sao lưu JSON', '⬇️');
+    }
+
+    function importBackup(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        try {
+          const parsed = JSON.parse(evt.target.result);
+          if (typeof parsed.foodBalance !== 'number') throw new Error('Invalid format');
+          state = { ...getDefaultState(), ...parsed };
+          saveState();
+          renderAll();
+          showToast('Đã khôi phục dữ liệu từ file JSON', '⬆️');
+        } catch (err) {
+          showToast('File JSON không hợp lệ!', '❌');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onConfirm;
+      document.getElementById('modal-confirm').classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function checkDateChange() {
+      const nowISO = getTodayISO();
+      if (nowISO !== lastRenderedDate) {
+        lastRenderedDate = nowISO;
+        renderAll();
+        showToast('Đã sang ngày mới! Thống kê hôm nay đã được làm mới.', '🌅');
+      }
+    }
+
+    // ==================== EVENT LISTENERS ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      // Tab switching
+      document.querySelectorAll('.tab-btn, .mobile-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // Header buttons
+      document.getElementById('btn-open-income').addEventListener('click', openIncomeModal);
+
+      // Quick Daily Limit buttons on Dashboard
+      document.querySelectorAll('.quick-limit-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const val = parseInt(btn.dataset.limit, 10);
+          updateDailyLimit(val);
+        });
+      });
+
+      document.getElementById('btn-custom-limit').addEventListener('click', () => {
+        document.getElementById('modal-limit-input').value = state.dailyLimit;
+        document.getElementById('modal-custom-limit').classList.remove('hidden');
+        setTimeout(() => document.getElementById('modal-limit-input').focus(), 50);
+      });
+
+      document.getElementById('form-modal-limit').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = parseInt(document.getElementById('modal-limit-input').value, 10);
+        updateDailyLimit(val);
+        closeModal('modal-custom-limit');
+      });
+
+      // Summary Tab Controls
+      document.getElementById('btn-mode-week').addEventListener('click', () => {
+        summaryMode = 'week';
+        renderSummary();
+      });
+      document.getElementById('btn-mode-month').addEventListener('click', () => {
+        summaryMode = 'month';
+        renderSummary();
+      });
+      document.getElementById('btn-period-prev').addEventListener('click', () => {
+        if (summaryMode === 'week') weekOffset--;
+        else monthOffset--;
+        renderSummary();
+      });
+      document.getElementById('btn-period-next').addEventListener('click', () => {
+        if (summaryMode === 'week') weekOffset++;
+        else monthOffset++;
+        renderSummary();
+      });
+      document.getElementById('btn-period-current').addEventListener('click', () => {
+        if (summaryMode === 'week') weekOffset = 0;
+        else monthOffset = 0;
+        renderSummary();
+      });
+
+      // Surplus push button
+      document.getElementById('btn-push-surplus').addEventListener('click', (e) => {
+        const amt = parseInt(e.currentTarget.dataset.amount, 10);
+        if (amt > 0 && amt <= state.foodBalance) {
+          executeGoalTransfer('savings', 'food', amt, 'Đẩy tiền ăn dư hôm nay bù tiết kiệm');
+        }
+      });
+
+      // Delegated clicks for Quick Menu, Combos, History Undo, Modal Close
+      document.body.addEventListener('click', (e) => {
+        const menuBtn = e.target.closest('.quick-menu-btn');
+        if (menuBtn) {
+          const item = QUICK_MENU[parseInt(menuBtn.dataset.menuIdx, 10)];
+          if (item) addExpense(item.name, item.price, 'food');
+          return;
+        }
+        const comboBtn = e.target.closest('.combo-apply-btn');
+        if (comboBtn) {
+          const combo = MEAL_COMBOS[parseInt(comboBtn.dataset.comboIdx, 10)];
+          if (combo) addExpense(combo.name, combo.price, 'food');
+          return;
+        }
+        const undoBtn = e.target.closest('.undo-tx-btn');
+        if (undoBtn) {
+          undoTransaction(undoBtn.dataset.undoId);
+          return;
+        }
+        const closeBtn = e.target.closest('[data-close]');
+        if (closeBtn) {
+          closeModal(closeBtn.dataset.close);
+          return;
+        }
+      });
+
+      document.getElementById('debts-list').addEventListener('change', (e) => {
+        if (e.target.classList.contains('debt-checkbox')) {
+          const debt = state.debts.find(d => d.id === e.target.dataset.debtId);
+          if (debt) {
+            debt.paid = e.target.checked;
+            saveState();
+            renderAll();
+            showToast(debt.paid ? `Đã đánh dấu hoàn tất: ${debt.name}` : `Đã bỏ đánh dấu: ${debt.name}`);
+          }
+        }
+      });
+
+      // Custom Expense Form
+      document.getElementById('form-custom-expense').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const nameInput = document.getElementById('custom-exp-name');
+        const amountInput = document.getElementById('custom-exp-amount');
+        const cat = document.querySelector('input[name="custom-exp-cat"]:checked').value;
+        const name = nameInput.value.trim();
+        const amount = parseInt(amountInput.value, 10);
+        if (!name || isNaN(amount) || amount <= 0) return;
+
+        addExpense(name, amount, cat);
+        nameInput.value = '';
+        amountInput.value = '';
+      });
+
+      // Smart Suggest Button
+      document.getElementById('btn-smart-suggest').addEventListener('click', suggestSmartCombo);
+
+      // Check Purchase Form & Preset Prices
+      document.getElementById('form-check-purchase').addEventListener('submit', handleCheckPurchase);
+      document.querySelectorAll('.preset-price-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('check-price').value = btn.dataset.preset;
+        });
+      });
+
+      // Goals & Stocks Modals
+      document.getElementById('btn-transfer-savings').addEventListener('click', () => openTransferModal('savings'));
+      document.getElementById('btn-transfer-pc').addEventListener('click', () => openTransferModal('pc'));
+      document.getElementById('btn-open-stocks').addEventListener('click', () => {
+        document.getElementById('stocks-input').value = state.stocks;
+        document.getElementById('modal-stocks').classList.remove('hidden');
+      });
+
+      document.getElementById('form-goal-transfer').addEventListener('submit', handleGoalTransfer);
+      document.getElementById('form-update-stocks').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = parseInt(document.getElementById('stocks-input').value, 10);
+        if (isNaN(val) || val < 0) return;
+        state.stocks = val;
+        saveState();
+        renderGoalsAndDebts();
+        closeModal('modal-stocks');
+        showToast('Đã cập nhật giá trị cổ phiếu', '📈');
+      });
+
+      // Income Modal & Auto-savings events
+      document.getElementById('form-add-income').addEventListener('submit', handleAddIncome);
+      document.getElementById('income-target').addEventListener('change', updateIncomeAutoSavingsUI);
+      document.getElementById('income-amount').addEventListener('input', updateIncomeAutoSavingsUI);
+      document.getElementById('income-auto-savings-check').addEventListener('change', (e) => {
+        document.getElementById('income-auto-savings-amount-wrap').classList.toggle('hidden', !e.target.checked);
+      });
+
+      // Sync & Settings events
+      document.getElementById('sync-auto-toggle').addEventListener('change', (e) => {
+        syncConfig.autoSync = e.target.checked;
+        saveSyncConfig();
+        showToast(syncConfig.autoSync ? 'Đã bật tự động đồng bộ Sheets' : 'Đã tắt tự động đồng bộ');
+      });
+
+      document.getElementById('btn-sync-push').addEventListener('click', () => pushToSheets(false));
+      document.getElementById('btn-sync-pull').addEventListener('click', pullFromSheets);
+
+      document.getElementById('btn-copy-script').addEventListener('click', () => {
+        const codeText = document.getElementById('apps-script-code').textContent;
+        const textarea = document.createElement('textarea');
+        textarea.value = codeText;
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        showToast('Đã copy mã Google Apps Script!', '📋');
+      });
+
+      document.getElementById('form-daily-limit').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = parseInt(document.getElementById('setting-daily-limit').value, 10);
+        updateDailyLimit(val);
+      });
+
+      document.getElementById('btn-export-json').addEventListener('click', exportBackup);
+      document.getElementById('import-json-input').addEventListener('change', importBackup);
+
+      document.getElementById('btn-reset-data').addEventListener('click', () => {
+        openConfirmModal(
+          'Đặt lại dữ liệu mặc định?',
+          'Toàn bộ lịch sử thu chi và các thay đổi sẽ bị xóa, đưa về số liệu ban đầu (Quỹ ăn 453.600₫). Bạn chắc chắn chứ?',
+          () => {
+            state = getDefaultState();
+            saveState();
+            renderAll();
+            showToast('Đã đặt lại dữ liệu mặc định', '🔄');
+          }
+        );
+      });
+
+      document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+        if (confirmCallback) confirmCallback();
+        closeModal('modal-confirm');
+      });
+
+      // Backdrop click to close modals
+      ['modal-custom-limit', 'modal-income', 'modal-transfer', 'modal-stocks', 'modal-confirm'].forEach(id => {
+        document.getElementById(id).addEventListener('click', (e) => {
+          if (e.target.id === id) closeModal(id);
+        });
+      });
+
+      // Auto-refresh on midnight / tab focus
+      setInterval(checkDateChange, 60000);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) checkDateChange();
+      });
+
+      // Initial render
+      switchTab('today');
+      renderAll();
+    });
+  </script>
+</body>
+</html>
