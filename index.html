@@ -144,6 +144,7 @@
               <div id="dash-today-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
             </div>
             <p id="dash-nonfood-today" class="hidden text-[11px] text-indigo-600 font-medium mt-1.5"></p>
+            <p id="dash-dynamic-limit-note" class="hidden text-[11px] text-amber-600 font-medium mt-1.5"></p>
           </div>
         </article>
 
@@ -1162,7 +1163,22 @@ function doPost(e) {
 
     function getRemainingToday() {
       const spentFood = getFoodSpentToday();
-      return Math.min(Math.max(0, state.dailyLimit - spentFood), Math.max(0, state.foodBalance));
+      return state.dailyLimit - spentFood;
+    }
+
+    function getRemainingDaysInMonth() {
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = now.getMonth();
+      const todayDate = now.getDate();
+      const lastDay = new Date(year, month + 1, 0).getDate();
+      return Math.max(1, lastDay - todayDate + 1);
+    }
+
+    function getDynamicDailyLimit() {
+      const daysLeft = getRemainingDaysInMonth();
+      if (daysLeft <= 0 || state.foodBalance <= 0) return 0;
+      return Math.round(state.foodBalance / daysLeft);
     }
 
     function getEffectiveDailyRateInfo() {
@@ -1293,6 +1309,24 @@ function doPost(e) {
       document.getElementById('header-date').textContent = `${dayName}, ${d}/${m}/${y}`;
     }
 
+    function calcFinancialStatus() {
+      const rateInfo = getEffectiveDailyRateInfo();
+      const effectiveRate = rateInfo.rate > 0 ? rateInfo.rate : state.dailyLimit;
+      const soNgayTruDuoc = state.foodBalance <= 0 ? 0 : Math.floor(state.foodBalance / effectiveRate);
+      const soNgayConLai = getRemainingDaysInMonth();
+      const remainingToday = getRemainingToday();
+      const soNgayCanChia = (remainingToday <= 0) ? Math.max(0, soNgayConLai - 1) : soNgayConLai;
+      const mucToiDa = soNgayCanChia <= 0 ? 0 : Math.floor(state.foodBalance / soNgayCanChia);
+
+      return {
+        soNgayTruDuoc,
+        soNgayConLai,
+        soNgayCanChia,
+        mucToiDa,
+        rateInfo
+      };
+    }
+
     function renderDashboard() {
       // Card 1: Food Balance & Dynamic Reserve Note
       const foodBalanceEl = document.getElementById('dash-food-balance');
@@ -1318,7 +1352,9 @@ function doPost(e) {
 
       const remEl = document.getElementById('dash-remaining-today');
       remEl.textContent = formatVND(remainingToday);
-      if (remainingToday === 0 && (foodSpent > state.dailyLimit || state.foodBalance <= 0)) {
+      if (remainingToday < 0) {
+        remEl.className = 'text-2xl font-extrabold text-rose-600';
+      } else if (remainingToday === 0 && (foodSpent > state.dailyLimit || state.foodBalance <= 0)) {
         remEl.className = 'text-2xl font-extrabold text-rose-600';
       } else if (remainingToday < 15000) {
         remEl.className = 'text-2xl font-extrabold text-amber-600';
@@ -1344,37 +1380,62 @@ function doPost(e) {
         nonFoodEl.classList.add('hidden');
       }
 
-      // Card 3: Days Left
-      const rateInfo = getEffectiveDailyRateInfo();
-      const daysLeft = state.foodBalance <= 0 ? 0 : Math.floor(state.foodBalance / rateInfo.rate);
+      // Financial status calculation shared
+      const { soNgayTruDuoc, soNgayConLai, soNgayCanChia, mucToiDa, rateInfo } = calcFinancialStatus();
+      const dynamicNoteEl = document.getElementById('dash-dynamic-limit-note');
       const statusCard = document.getElementById('dash-status-card');
       const daysBadge = document.getElementById('dash-days-badge');
       const titleEl = document.getElementById('dash-family-title');
       const descEl = document.getElementById('dash-family-desc');
 
-      daysBadge.textContent = `${daysLeft} ngày`;
-      descEl.textContent = rateInfo.isAverageUsed
-        ? `Tính theo TB 7 ngày gần nhất: ${formatVND(rateInfo.rate)}/ngày`
-        : `Tính theo hạn mức chuẩn: ${formatVND(rateInfo.rate)}/ngày`;
+      daysBadge.textContent = `${soNgayTruDuoc} ngày`;
 
-      if (daysLeft <= 3) {
+      const rateLabel = rateInfo.isAverageUsed
+        ? `(Tính theo TB 7 ngày gần nhất: ${formatVND(rateInfo.rate)}/ngày)`
+        : `(Tính theo hạn mức chuẩn: ${formatVND(rateInfo.rate)}/ngày)`;
+
+      // Display logic based on specs
+      if (state.foodBalance <= 0) {
+        const msg = "Quỹ đã hết / đang âm, cần bổ sung ngay.";
+        dynamicNoteEl.textContent = `⚠️ ${msg}`;
+        dynamicNoteEl.classList.remove('hidden');
+
         statusCard.className = 'bg-rose-50 border border-rose-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between transition-colors';
         daysBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-600 text-white';
-        titleEl.textContent = 'Nên nhắn gia đình gửi thêm tiền';
+        titleEl.textContent = msg;
         titleEl.className = 'text-base font-bold text-rose-900 leading-snug';
+        descEl.textContent = `Đang tính theo mức: ${formatVND(rateInfo.rate)}/ngày`;
         descEl.className = 'text-xs text-rose-700 mt-1';
-      } else if (daysLeft <= 6) {
-        statusCard.className = 'bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between transition-colors';
-        daysBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-500 text-white';
-        titleEl.textContent = 'Sắp hết quỹ, chuẩn bị nhắn gia đình';
-        titleEl.className = 'text-base font-bold text-amber-900 leading-snug';
-        descEl.className = 'text-xs text-amber-700 mt-1';
-      } else {
+      } else if (soNgayTruDuoc >= soNgayConLai) {
+        dynamicNoteEl.classList.add('hidden');
+
         statusCard.className = 'bg-emerald-50 border border-emerald-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between transition-colors';
         daysBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white';
-        titleEl.textContent = 'Chưa cần xin thêm tiền';
+        titleEl.textContent = 'Đủ tiền đến hết tháng';
         titleEl.className = 'text-base font-bold text-emerald-900 leading-snug';
+        descEl.textContent = `Đủ tài chính đến hết tháng (${soNgayConLai} ngày nữa), không cần xin thêm. ${rateLabel}`;
         descEl.className = 'text-xs text-emerald-700 mt-1';
+      } else {
+        // soNgayTruDuoc < soNgayConLai
+        const missingDays = Math.max(0, soNgayConLai - soNgayTruDuoc);
+        const limitStr = soNgayCanChia > 0 ? formatVND(mucToiDa) : '0₫';
+
+        descEl.textContent = `Theo mức chi hiện tại chỉ còn đủ ${soNgayTruDuoc} ngày, thiếu ${missingDays} ngày. Giảm còn ${limitStr}/ngày thì đủ đến hết tháng, nếu không hãy xin thêm tiền. ${rateLabel}`;
+        titleEl.textContent = 'Nên nhắn gia đình gửi thêm tiền hoặc giảm chi';
+        titleEl.className = 'text-base font-bold text-amber-900 leading-snug';
+        statusCard.className = 'bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between transition-colors';
+        daysBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-500 text-white';
+
+        if (soNgayCanChia > 0) {
+          if (remainingToday < 0) {
+            dynamicNoteEl.textContent = `⚠️ Đã vượt hạn mức hôm nay ${formatVND(Math.abs(remainingToday))}. Từ ngày mai tiêu tối đa ${limitStr}/ngày để đủ đến hết tháng.`;
+          } else {
+            dynamicNoteEl.textContent = `💡 Tiêu tối đa ${limitStr}/ngày để đủ đến hết tháng.`;
+          }
+          dynamicNoteEl.classList.remove('hidden');
+        } else {
+          dynamicNoteEl.classList.add('hidden');
+        }
       }
 
       // Quick Daily Limit Switcher Bar
@@ -1970,22 +2031,34 @@ function doPost(e) {
     }
 
     function addExpense(name, amount, category = 'food') {
-      const tx = {
-        id: 'tx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        date: getTodayISO(),
-        timestamp: Date.now(),
-        type: 'expense',
-        category: category,
-        name: name,
-        amount: amount,
-        target: 'food'
+      const executeAdd = () => {
+        const tx = {
+          id: 'tx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          date: getTodayISO(),
+          timestamp: Date.now(),
+          type: 'expense',
+          category: category,
+          name: name,
+          amount: amount,
+          target: 'food'
+        };
+        state.foodBalance -= amount;
+        state.transactions.unshift(tx);
+        saveState();
+        renderAll();
+        const icon = category === 'non_food' ? '📦' : '🍽️';
+        showToast(`Đã trừ ${formatVND(amount)} (${name})`, icon);
       };
-      state.foodBalance -= amount;
-      state.transactions.unshift(tx);
-      saveState();
-      renderAll();
-      const icon = category === 'non_food' ? '📦' : '🍽️';
-      showToast(`Đã trừ ${formatVND(amount)} (${name})`, icon);
+
+      if (state.foodBalance - amount < 0) {
+        openConfirmModal(
+          '⚠️ Khoản chi này sẽ làm quỹ âm (âm quỹ / ghi nợ)!',
+          `Quỹ ăn hiện tại (${formatVND(state.foodBalance)}) không đủ để trừ nguyên vẹn ${formatVND(amount)}. Sau khi ghi nhận, quỹ sẽ bị âm ${formatVND(Math.abs(state.foodBalance - amount))}. Bạn có chắc chắn muốn ghi nhận khoản chi này không?`,
+          executeAdd
+        );
+      } else {
+        executeAdd();
+      }
     }
 
     function suggestSmartCombo() {
