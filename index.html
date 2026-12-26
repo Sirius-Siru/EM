@@ -152,11 +152,13 @@
         <article id="dash-status-card" class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between transition-colors">
           <div class="flex items-center justify-between">
             <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-600">Trụ được & Xin tiền</h2>
-            <span id="dash-days-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white">9 ngày</span>
+            <span id="dash-days-badge" class="hidden text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white">9 ngày</span>
           </div>
           <div class="mt-2">
             <div id="dash-family-title" class="text-base font-bold text-emerald-900 leading-snug">Chưa cần xin thêm tiền</div>
             <p id="dash-family-desc" class="text-xs text-emerald-700 mt-1">Đang tính theo mức: 50.000₫/ngày</p>
+            <p id="dash-shortfall-note" class="hidden">Bù lỗ 787.000đ trong 7 ngày tới hoặc hết tháng: giảm 40.000₫/ngày trong 15 ngày tới.</p>
+            <p id="dash-forecast-note" class="text-xs text-teal-600 font-medium mt-1">Dự báo tháng này: còn lại 1.200.000₫ cho 20 ngày cuối tháng.</p>
           </div>
         </article>
 
@@ -819,6 +821,32 @@ function doPost(e) {
     </div>
   </div>
 
+  <!-- Modal: Cover Daily Deficit -->
+  <div id="modal-cover-deficit" role="dialog" aria-modal="true" aria-labelledby="modal-cover-deficit-title" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl animate-fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="modal-cover-deficit-title" class="text-lg font-bold text-slate-900">Bù thâm hụt hạn mức hôm nay</h3>
+        <button type="button" data-close="modal-cover-deficit" aria-label="Đóng" class="text-slate-400 hover:text-slate-600 p-1">✕</button>
+      </div>
+      <form id="form-cover-deficit" class="space-y-4">
+        <input type="hidden" id="cover-deficit-target" value="food" />
+        <input type="hidden" id="cover-deficit-amount" value="0" />
+        <p id="cover-deficit-summary" class="text-sm text-slate-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 font-medium"></p>
+        <div id="cover-deficit-select-wrap">
+          <label for="cover-deficit-source" class="block text-xs font-semibold text-slate-700 mb-1.5">Chọn quỹ trích bù</label>
+          <select id="cover-deficit-source" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500 focus:bg-white"></select>
+          <p id="cover-deficit-balance-hint" class="text-xs text-slate-500 mt-1.5"></p>
+        </div>
+        <p id="cover-deficit-empty" class="hidden text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5 font-medium"></p>
+        <p id="cover-deficit-warning" role="alert" class="hidden text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 font-semibold"></p>
+        <div class="flex gap-2.5 pt-2">
+          <button type="button" data-close="modal-cover-deficit" class="flex-1 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-xl transition">Hủy</button>
+          <button type="submit" id="cover-deficit-submit" class="flex-1 py-2.5 px-4 bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold rounded-xl transition">Xác nhận bù</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Modal: Update Stocks -->
   <div id="modal-stocks" role="dialog" aria-modal="true" aria-labelledby="modal-stocks-title" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-sm w-full p-5 sm:p-6 shadow-xl animate-fade-in">
@@ -928,6 +956,9 @@ function doPost(e) {
       return {
         foodBalance: 453600,
         dailyLimit: 50000,
+        mucAn: 50000,
+        ngayCuoi: '',
+        lastDateChecked: '',
         stocks: 330000,
         // Chuyển sang mảng goals linh hoạt
         goals: [
@@ -1117,6 +1148,22 @@ function doPost(e) {
       return `${y}-${m}-${d}`;
     }
 
+    function parseLocalDate(isoStr) {
+      if (!isoStr) return null;
+      const parts = isoStr.split('-').map(Number);
+      if (parts.length !== 3 || parts.some(isNaN)) return null;
+      return new Date(parts[0], parts[1] - 1, parts[2]);
+    }
+
+    function diffDays(fromStr, toStr) {
+      const d1 = parseLocalDate(fromStr);
+      const d2 = parseLocalDate(toStr);
+      if (!d1 || !d2) return 0;
+      const utc1 = Date.UTC(d1.getFullYear(), d1.getMonth(), d1.getDate());
+      const utc2 = Date.UTC(d2.getFullYear(), d2.getMonth(), d2.getDate());
+      return Math.round((utc2 - utc1) / 86400000);
+    }
+
     function getTodayISO() {
       return toISO(new Date());
     }
@@ -1147,6 +1194,11 @@ function doPost(e) {
     }
 
     // ==================== CORE FINANCIAL CALCULATIONS ====================
+    function getEffectiveDailyRateInfo() {
+      const rate = state.mucAn || state.dailyLimit || 50000;
+      return { rate, source: 'mucAn' };
+    }
+
     function getFoodSpentToday() {
       const today = getTodayISO();
       return state.transactions
@@ -1161,52 +1213,97 @@ function doPost(e) {
         .reduce((sum, t) => sum + t.amount, 0);
     }
 
+    function getDeficitCoveredToday(targetDateISO = getTodayISO()) {
+      const txs = Array.isArray(state.transactions) ? state.transactions : [];
+      return txs
+        .filter(t => t && t.date === targetDateISO && t.type === 'cover_deficit' && t.target === 'food')
+        .reduce((sum, t) => {
+          const amt = Number(t.amount);
+          return sum + (Number.isFinite(amt) && amt > 0 ? amt : 0);
+        }, 0);
+    }
+
     function getRemainingToday() {
       const spentFood = getFoodSpentToday();
-      return state.dailyLimit - spentFood;
+      const coveredToday = getDeficitCoveredToday(getTodayISO());
+      const currentMucAn = state.mucAn || state.dailyLimit;
+      return currentMucAn - spentFood + coveredToday;
     }
 
-    function getRemainingDaysInMonth() {
-      const now = new Date();
-      const year = now.getFullYear();
-      const month = now.getMonth();
-      const todayDate = now.getDate();
-      const lastDay = new Date(year, month + 1, 0).getDate();
-      return Math.max(1, lastDay - todayDate + 1);
-    }
-
-    function getDynamicDailyLimit() {
-      const daysLeft = getRemainingDaysInMonth();
-      if (daysLeft <= 0 || state.foodBalance <= 0) return 0;
-      return Math.round(state.foodBalance / daysLeft);
-    }
-
-    function getEffectiveDailyRateInfo() {
-      const todayDate = new Date(getTodayISO() + 'T00:00:00');
-      const dailyTotals = {};
-
-      state.transactions.forEach(t => {
-        if (t.type === 'expense' && t.category === 'food' && t.date) {
-          const txDate = new Date(t.date + 'T00:00:00');
-          const diffDays = Math.floor((todayDate - txDate) / (1000 * 60 * 60 * 24));
-          if (diffDays >= 0 && diffDays < 7) {
-            dailyTotals[t.date] = (dailyTotals[t.date] || 0) + t.amount;
+    function checkAndApplyDateTransition() {
+      const todayISO = getTodayISO();
+      if (!state.lastDateChecked) {
+        state.lastDateChecked = todayISO;
+        if (!state.mucAn) state.mucAn = state.dailyLimit;
+        if (!state.ngayCuoi && state.mucAn > 0) {
+          const n = Math.floor(state.foodBalance / state.mucAn);
+          state.mucAn = state.dailyLimit;
+          const todayDate = parseLocalDate(todayISO);
+          if (n <= 0) {
+            todayDate.setDate(todayDate.getDate() - 1);
+          } else {
+            todayDate.setDate(todayDate.getDate() + Math.max(0, n - 1));
           }
+          state.ngayCuoi = toISO(todayDate);
         }
-      });
-
-      const recordedDays = Object.keys(dailyTotals);
-      if (recordedDays.length === 0) {
-        return { rate: state.dailyLimit, isAverageUsed: false, daysCount: 0 };
+        saveState(false);
+        return;
       }
 
-      const sum7Days = recordedDays.reduce((acc, d) => acc + dailyTotals[d], 0);
-      const avg7Days = Math.round(sum7Days / recordedDays.length);
-
-      if (avg7Days > state.dailyLimit) {
-        return { rate: avg7Days, isAverageUsed: true, daysCount: recordedDays.length };
+      if (state.lastDateChecked !== todayISO) {
+        const prevDate = state.lastDateChecked;
+        const info = calcDynamicLimitForDate(prevDate);
+        if (info.soNgaySau > 0 && Number.isFinite(info.mucMoi)) {
+          state.mucAn = info.mucMoi;
+        }
+        state.lastDateChecked = todayISO;
+        saveState(false);
       }
-      return { rate: state.dailyLimit, isAverageUsed: false, daysCount: recordedDays.length };
+    }
+
+    function calcDynamicLimitForDate(targetDateISO) {
+      if (!state.ngayCuoi) {
+        if (!state.mucAn) state.mucAn = state.dailyLimit;
+        return { soNgaySau: 0, lo: 0, mucMoi: state.mucAn, totalDays: 1 };
+      }
+
+      const soNgaySau = Math.max(0, diffDays(targetDateISO, state.ngayCuoi));
+      const totalDaysInclusive = Math.max(0, diffDays(targetDateISO, state.ngayCuoi) + 1);
+
+      const currentMucAn = state.mucAn || state.dailyLimit;
+      const daAnHomNay = state.transactions
+        .filter(t => t.date === targetDateISO && t.type === 'expense' && t.category === 'food')
+        .reduce((sum, t) => sum + t.amount, 0);
+      const daBuHomNay = getDeficitCoveredToday(targetDateISO);
+
+      const lo = Math.max(0, daAnHomNay - daBuHomNay - currentMucAn);
+      // Mức mới = Tổng tiền thực tế còn lại chia đều cho các ngày còn lại trong chu kỳ (từ mai)
+      const mucMoi = soNgaySau > 0 ? Math.floor((state.foodBalance - daAnHomNay) / soNgaySau) : currentMucAn;
+
+      return {
+        soNgaySau,
+        lo,
+        mucMoi,
+        totalDays: totalDaysInclusive,
+        currentMucAn,
+        daAnHomNay
+      };
+    }
+
+    function initOrResetLimitState(baseFund, newLimit) {
+      if (isNaN(newLimit) || newLimit <= 0) newLimit = 50000;
+      state.dailyLimit = newLimit;
+      state.mucAn = newLimit;
+      const n = Math.floor(baseFund / newLimit);
+      const todayISO = getTodayISO();
+      const todayDate = parseLocalDate(todayISO);
+      if (n <= 0) {
+        todayDate.setDate(todayDate.getDate() - 1);
+      } else {
+        todayDate.setDate(todayDate.getDate() + Math.max(0, n - 1));
+      }
+      state.ngayCuoi = toISO(todayDate);
+      state.lastDateChecked = todayISO;
     }
 
     function getSavingsDeficit() {
@@ -1312,7 +1409,7 @@ function doPost(e) {
     function calcFinancialStatus() {
       const rateInfo = getEffectiveDailyRateInfo();
       const effectiveRate = rateInfo.rate > 0 ? rateInfo.rate : state.dailyLimit;
-      const soNgayTruDuoc = state.foodBalance <= 0 ? 0 : Math.floor(state.foodBalance / effectiveRate);
+      const soNgayTruDuoc = state.foodBalance <= 0 ? 0 : Math.ceil(state.foodBalance / effectiveRate);
       const soNgayConLai = getRemainingDaysInMonth();
       const remainingToday = getRemainingToday();
       const soNgayCanChia = (remainingToday <= 0) ? Math.max(0, soNgayConLai - 1) : soNgayConLai;
@@ -1328,7 +1425,9 @@ function doPost(e) {
     }
 
     function renderDashboard() {
-      // Card 1: Food Balance & Dynamic Reserve Note
+      checkAndApplyDateTransition();
+      if (!state.mucAn) state.mucAn = state.dailyLimit;
+
       const foodBalanceEl = document.getElementById('dash-food-balance');
       foodBalanceEl.textContent = formatVND(state.foodBalance);
       foodBalanceEl.className = `text-2xl sm:text-3xl font-extrabold tracking-tight ${state.foodBalance < 0 ? 'text-rose-600' : 'text-slate-900'}`;
@@ -1341,26 +1440,43 @@ function doPost(e) {
         reserveNoteEl.textContent = 'Đã hoàn tất thanh toán các ví trả sau';
       }
 
-      // Card 2: Today's Food Spending & Remaining
       const foodSpent = getFoodSpentToday();
       const nonFoodSpent = getNonFoodSpentToday();
-      const remainingToday = getRemainingToday();
-      const pct = state.dailyLimit > 0 ? Math.min(100, Math.round((foodSpent / state.dailyLimit) * 100)) : 100;
+      const coveredToday = getDeficitCoveredToday(getTodayISO());
+      const currentMucAn = state.mucAn;
+      const remainingToday = currentMucAn - foodSpent + coveredToday;
+      const pct = currentMucAn > 0 ? Math.min(100, Math.round((foodSpent / currentMucAn) * 100)) : 100;
 
-      document.getElementById('dash-daily-limit-badge').textContent = `Hạn mức: ${formatVND(state.dailyLimit)}`;
-      document.getElementById('dash-spent-today').textContent = `Đã ăn: ${formatVND(foodSpent)}`;
+      document.getElementById('dash-daily-limit-badge').textContent = `Hạn mức: ${formatVND(currentMucAn)}`;
+      document.getElementById('dash-spent-today').textContent = coveredToday > 0
+        ? `Đã ăn: ${formatVND(foodSpent)} (Đã bù: ${formatVND(coveredToday)})`
+        : `Đã ăn: ${formatVND(foodSpent)}`;
 
       const remEl = document.getElementById('dash-remaining-today');
       remEl.textContent = formatVND(remainingToday);
       if (remainingToday < 0) {
         remEl.className = 'text-2xl font-extrabold text-rose-600';
-      } else if (remainingToday === 0 && (foodSpent > state.dailyLimit || state.foodBalance <= 0)) {
+      } else if (remainingToday === 0 && ((foodSpent - coveredToday) > currentMucAn || state.foodBalance <= 0)) {
         remEl.className = 'text-2xl font-extrabold text-rose-600';
       } else if (remainingToday < 15000) {
         remEl.className = 'text-2xl font-extrabold text-amber-600';
       } else {
         remEl.className = 'text-2xl font-extrabold text-emerald-600';
       }
+
+      // Bù thâm hụt (chọn quỹ)
+      const btnCover = document.getElementById('btn-cover-deficit');
+      if (btnCover) btnCover.remove();
+      if (remainingToday < 0) {
+        const coverBtn = document.createElement('button');
+        coverBtn.type = 'button';
+        coverBtn.id = 'btn-cover-deficit';
+        coverBtn.className = 'mt-2 text-xs font-semibold px-3 py-1.5 rounded-lg bg-rose-600 text-white hover:bg-rose-700 active:scale-95 transition';
+        coverBtn.textContent = `Bù ${formatVND(Math.abs(remainingToday))} từ quỹ khác`;
+        coverBtn.onclick = () => handleCoverDeficit(Math.abs(remainingToday), 'food');
+        remEl.parentElement.parentElement.appendChild(coverBtn);
+      }
+
 
       const barEl = document.getElementById('dash-today-bar');
       barEl.style.width = `${pct}%`;
@@ -1380,69 +1496,146 @@ function doPost(e) {
         nonFoodEl.classList.add('hidden');
       }
 
-      // Financial status calculation shared
-      const { soNgayTruDuoc, soNgayConLai, soNgayCanChia, mucToiDa, rateInfo } = calcFinancialStatus();
+      // Dynamic Limit Calculation per specs
+      const dynInfo = calcDynamicLimitForDate(getTodayISO());
       const dynamicNoteEl = document.getElementById('dash-dynamic-limit-note');
       const statusCard = document.getElementById('dash-status-card');
       const daysBadge = document.getElementById('dash-days-badge');
       const titleEl = document.getElementById('dash-family-title');
       const descEl = document.getElementById('dash-family-desc');
 
-      daysBadge.textContent = `${soNgayTruDuoc} ngày`;
-
-      const rateLabel = rateInfo.isAverageUsed
-        ? `(Tính theo TB 7 ngày gần nhất: ${formatVND(rateInfo.rate)}/ngày)`
-        : `(Tính theo hạn mức chuẩn: ${formatVND(rateInfo.rate)}/ngày)`;
-
-      // Display logic based on specs
+      const calendarDays = state.ngayCuoi ? diffDays(getTodayISO(), state.ngayCuoi) + 1 : 0;
+      let badgeDays;
+      // Gom nhóm logic badgeDays:
       if (state.foodBalance <= 0) {
-        const msg = "Quỹ đã hết / đang âm, cần bổ sung ngay.";
-        dynamicNoteEl.textContent = `⚠️ ${msg}`;
+        badgeDays = 0;
+      } 
+      else if (state.ngayCuoi && diffDays(getTodayISO(), state.ngayCuoi) === 0) {
+        badgeDays = 1;
+      } 
+      else {
+        badgeDays = Math.max(0, Math.ceil(state.foodBalance / (state.mucAn || state.dailyLimit)));
+      }
+      daysBadge.textContent = `${badgeDays} ngày`;
+
+      // Kiểm tra cảnh báo cạn quỹ TRƯỚC khi ẩn note
+      if (state.foodBalance <= 0) {
+        const warningMsg = "Quỹ ăn đã cạn, cần bổ sung ngay.";
+        dynamicNoteEl.textContent = `⚠️ ${warningMsg}`;
         dynamicNoteEl.classList.remove('hidden');
 
         statusCard.className = 'bg-rose-50 border border-rose-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between transition-colors';
         daysBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-600 text-white';
-        titleEl.textContent = msg;
+        titleEl.textContent = warningMsg;
         titleEl.className = 'text-base font-bold text-rose-900 leading-snug';
-        descEl.textContent = `Đang tính theo mức: ${formatVND(rateInfo.rate)}/ngày`;
+        descEl.textContent = `Đang dùng mức: ${formatVND(currentMucAn)}/ngày`;
         descEl.className = 'text-xs text-rose-700 mt-1';
-      } else if (soNgayTruDuoc >= soNgayConLai) {
+      } else if (currentMucAn <= 0) {
+        const warningMsg = "Hạn mức đã chạm đáy, cần bổ sung quỹ hoặc đặt lại hạn mức.";
+        dynamicNoteEl.textContent = `⚠️ ${warningMsg}`;
+        dynamicNoteEl.classList.remove('hidden');
+
+        statusCard.className = 'bg-rose-50 border border-rose-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between transition-colors';
+        daysBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-600 text-white';
+        titleEl.textContent = warningMsg;
+        titleEl.className = 'text-base font-bold text-rose-900 leading-snug';
+        descEl.textContent = `Đang dùng mức: ${formatVND(currentMucAn)}/ngày`;
+        descEl.className = 'text-xs text-rose-700 mt-1';
+      } else if (state.foodBalance > 0 && currentMucAn > 0 && dynInfo.soNgaySau > 0 && dynInfo.lo > 0) {
+        if (dynInfo.mucMoi <= 0) {
+          const warningMsg = `Đã lố ${formatVND(dynInfo.lo)} — không đủ bù trong ${dynInfo.soNgaySau} ngày tới, cần bổ sung quỹ gấp.`;
+          dynamicNoteEl.textContent = warningMsg;
+          dynamicNoteEl.classList.remove('hidden');
+
+          statusCard.className = 'bg-rose-50 border border-rose-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between transition-colors';
+          daysBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-600 text-white';
+          titleEl.textContent = warningMsg;
+          titleEl.className = 'text-base font-bold text-rose-900 leading-snug';
+          descEl.textContent = `Đang tính theo mức: ${formatVND(currentMucAn)}/ngày đến hết mốc (${formatDisplayDate(state.ngayCuoi)}).`;
+          descEl.className = 'text-xs text-rose-700 mt-1';
+        } else if (dynInfo.mucMoi < currentMucAn) {
+          const warningMsg = `Đã lố ${formatVND(dynInfo.lo)}.`;
+          dynamicNoteEl.textContent = warningMsg;
+          dynamicNoteEl.classList.remove('hidden');
+
+          statusCard.className = 'bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between transition-colors';
+          daysBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-600 text-white';
+          titleEl.textContent = warningMsg;
+          titleEl.className = 'text-base font-bold text-amber-900 leading-snug';
+          descEl.textContent = `Mức chi đề xuất từ mai: ${formatVND(dynInfo.mucMoi)}/ngày trong ${dynInfo.soNgaySau} ngày tới.`;
+          descEl.className = 'text-xs text-amber-700 mt-1';
+        } else if (state.foodBalance > 0 && currentMucAn > 0 && dynInfo.soNgaySau > 0 && dynInfo.lo === 0) {
+          const warningMsg = `Cần bổ sung quỹ ăn uống ${formatVND(currentMucAn - daAnHomNay || currentMucAn)}/ngày để duy trì hạn mức hôm nay.`;
+          dynamicNoteEl.textContent = warningMsg;
+          dynamicNoteEl.classList.remove('hidden');
+
+          statusCard.className = 'bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between transition-colors';
+          daysBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-600 text-white';
+          titleEl.textContent = warningMsg;
+          titleEl.className = 'text-base font-bold text-amber-900 leading-snug';
+          descEl.textContent = `Đang tính theo mức: ${formatVND(currentMucAn)}/ngày`;
+          descEl.className = 'text-xs text-amber-700 mt-1';
+        }
+          descEl.className = 'text-xs text-amber-700 mt-1';
+        } else {
+          // Lố nhưng quỹ vẫn dư (do nạp thêm hoặc tiết kiệm trước đó), không cần giảm mốc chi
+          dynamicNoteEl.classList.add('hidden');
+
+          statusCard.className = 'bg-emerald-50 border border-emerald-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between transition-colors';
+          daysBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white';
+          titleEl.textContent = 'Đang duy trì ổn định';
+          titleEl.className = 'text-base font-bold text-emerald-900 leading-snug';
+          descEl.textContent = `Đang tính theo mức: ${formatVND(currentMucAn)}/ngày đến hết mốc (${formatDisplayDate(state.ngayCuoi)}).`;
+          descEl.className = 'text-xs text-emerald-700 mt-1';
+        }
+       if (dynInfo.lo > 0 && dynInfo.soNgaySau === 0) {
+        const warningMsg = `Đã lố ${formatVND(dynInfo.lo)}. Hết chu kỳ, cần bổ sung quỹ.`;
+        dynamicNoteEl.textContent = `⚠️ ${warningMsg}`;
+        dynamicNoteEl.classList.remove('hidden');
+
+        statusCard.className = 'bg-rose-50 border border-rose-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between transition-colors';
+        daysBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-600 text-white';
+        titleEl.textContent = warningMsg;
+        titleEl.className = 'text-base font-bold text-rose-900 leading-snug';
+        descEl.textContent = `Hết chu kỳ (${formatDisplayDate(state.ngayCuoi)}), quỹ cần cập nhật.`;
+        descEl.className = 'text-xs text-rose-700 mt-1';
+      } else if (calendarDays <= 0 && state.foodBalance > 0) {
+        const warningMsg = "Đã đến/qua ngày cuối chu kỳ, cần cập nhật quỹ hoặc hạn mức mới.";
+        dynamicNoteEl.textContent = `⚠️ ${warningMsg}`;
+        dynamicNoteEl.classList.remove('hidden');
+
+        statusCard.className = 'bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between transition-colors';
+        daysBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-600 text-white';
+        titleEl.textContent = warningMsg;
+        titleEl.className = 'text-base font-bold text-amber-900 leading-snug';
+        descEl.textContent = state.foodBalance < state.dailyLimit
+          ? `Quỹ chỉ còn ${formatVND(state.foodBalance)} (chưa đủ 1 ngày hạn mức), cần bổ sung quỹ ngay.`
+          : `Quỹ còn ${formatVND(state.foodBalance)}, cần gia hạn chu kỳ.`;
+        descEl.className = 'text-xs text-amber-700 mt-1';
+      } else if (state.foodBalance > 0 && currentMucAn > 0 && calendarDays > 0 && dynInfo.lo === 0) {
         dynamicNoteEl.classList.add('hidden');
 
         statusCard.className = 'bg-emerald-50 border border-emerald-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between transition-colors';
         daysBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white';
-        titleEl.textContent = 'Đủ tiền đến hết tháng';
+        titleEl.textContent = 'Đang duy trì ổn định';
         titleEl.className = 'text-base font-bold text-emerald-900 leading-snug';
-        descEl.textContent = `Đủ tài chính đến hết tháng (${soNgayConLai} ngày nữa), không cần xin thêm. ${rateLabel}`;
+        descEl.textContent = `Đang tính theo mức: ${formatVND(currentMucAn)}/ngày đến hết mốc (${formatDisplayDate(state.ngayCuoi)}).`;
         descEl.className = 'text-xs text-emerald-700 mt-1';
       } else {
-        // soNgayTruDuoc < soNgayConLai
-        const missingDays = Math.max(0, soNgayConLai - soNgayTruDuoc);
-        const limitStr = soNgayCanChia > 0 ? formatVND(mucToiDa) : '0₫';
+        dynamicNoteEl.classList.add('hidden');
 
-        descEl.textContent = `Theo mức chi hiện tại chỉ còn đủ ${soNgayTruDuoc} ngày, thiếu ${missingDays} ngày. Giảm còn ${limitStr}/ngày thì đủ đến hết tháng, nếu không hãy xin thêm tiền. ${rateLabel}`;
-        titleEl.textContent = 'Nên nhắn gia đình gửi thêm tiền hoặc giảm chi';
-        titleEl.className = 'text-base font-bold text-amber-900 leading-snug';
-        statusCard.className = 'bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between transition-colors';
-        daysBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-500 text-white';
-
-        if (soNgayCanChia > 0) {
-          if (remainingToday < 0) {
-            dynamicNoteEl.textContent = `⚠️ Đã vượt hạn mức hôm nay ${formatVND(Math.abs(remainingToday))}. Từ ngày mai tiêu tối đa ${limitStr}/ngày để đủ đến hết tháng.`;
-          } else {
-            dynamicNoteEl.textContent = `💡 Tiêu tối đa ${limitStr}/ngày để đủ đến hết tháng.`;
-          }
-          dynamicNoteEl.classList.remove('hidden');
-        } else {
-          dynamicNoteEl.classList.add('hidden');
-        }
+        statusCard.className = 'bg-emerald-50 border border-emerald-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between transition-colors';
+        daysBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white';
+        titleEl.textContent = 'Đang duy trì ổn định';
+        titleEl.className = 'text-base font-bold text-emerald-900 leading-snug';
+        descEl.textContent = `Đang tính theo mức: ${formatVND(currentMucAn)}/ngày đến hết mốc (${formatDisplayDate(state.ngayCuoi)}).`;
+        descEl.className = 'text-xs text-emerald-700 mt-1';
       }
 
-      // Quick Daily Limit Switcher Bar
-      document.getElementById('dash-weekly-limit-chip').textContent = `Tuần: ${formatVND(state.dailyLimit * 7)}`;
+      document.getElementById('dash-weekly-limit-chip').textContent = `Tuần: ${formatVND(currentMucAn * 7)}`;
       document.querySelectorAll('.quick-limit-btn').forEach(btn => {
         const val = parseInt(btn.dataset.limit, 10);
-        if (val === state.dailyLimit) {
+        if (val === currentMucAn) {
           btn.className = 'quick-limit-btn text-xs font-semibold px-3 py-1.5 rounded-xl border border-blue-600 bg-blue-600 text-white shadow-xs transition';
         } else {
           btn.className = 'quick-limit-btn text-xs font-semibold px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition';
@@ -1466,7 +1659,7 @@ function doPost(e) {
       const btn = document.getElementById('btn-push-surplus');
       const targetWrap = document.getElementById('surplus-target-wrap');
       const foodSpent = getFoodSpentToday();
-      const rawSurplus = state.dailyLimit - foodSpent;
+      const rawSurplus = state.mucAn - foodSpent;
       const pushedToday = getSurplusPushedToday();
       
       const remainingSurplus = Math.max(0, rawSurplus - pushedToday);
@@ -1727,6 +1920,11 @@ function doPost(e) {
             foodByDay[t.date] = (foodByDay[t.date] || 0) + t.amount;
           }
         } else if (t.type === 'transfer_savings' || t.type === 'transfer_pc') {
+          totalSaved += t.amount;
+        } else if (t.type === 'transfer_goal') {
+          if (t.source === 'external') {
+            totalIncome += t.amount;
+          }
           totalSaved += t.amount;
         }
       });
@@ -2024,7 +2222,7 @@ function doPost(e) {
     // ==================== CORE ACTIONS ====================
     function updateDailyLimit(newLimit) {
       if (isNaN(newLimit) || newLimit < 10000) return;
-      state.dailyLimit = newLimit;
+      initOrResetLimitState(state.foodBalance, newLimit);
       saveState();
       renderAll();
       showToast(`Đã đổi hạn mức ngày thành ${formatVND(newLimit)} (Tuần: ${formatVND(newLimit * 7)})`, '⚡');
@@ -2122,8 +2320,8 @@ function doPost(e) {
       const safeThreshold = rateInfo.rate * 3;
       const balanceBefore = state.foodBalance;
       const balanceAfter = balanceBefore - price;
-      const daysBefore = balanceBefore <= 0 ? 0 : Math.floor(balanceBefore / rateInfo.rate);
-      const daysAfter = balanceAfter <= 0 ? 0 : Math.floor(balanceAfter / rateInfo.rate);
+      const daysBefore = balanceBefore <= 0 ? 0 : Math.ceil(balanceBefore / rateInfo.rate);
+      const daysAfter = balanceAfter <= 0 ? 0 : Math.ceil(balanceAfter / rateInfo.rate);
       const isOverBalance = price > balanceBefore;
 
       let status = '';
@@ -2208,6 +2406,8 @@ function doPost(e) {
     function updateIncomeAutoSavingsUI() {
       const target = document.getElementById('income-target').value;
       const box = document.getElementById('income-auto-savings-box');
+      const autoCheck = document.getElementById('income-auto-savings-check');
+      const autoInputWrap = document.getElementById('income-auto-savings-amount-wrap');
 
       // Luôn hiện box trích quỹ nếu đang chọn nạp vào Quỹ ăn và có ít nhất 1 mục tiêu tiết kiệm
       if (target === 'food' && state.goals.length > 0) {
@@ -2220,6 +2420,11 @@ function doPost(e) {
         autoInput.value = suggested > 0 ? suggested : 0;
       } else {
         box.classList.add('hidden');
+        // Tắt auto-trích tiền khi thay đổi mục tiêu nhận (không phải là Quỹ ăn)
+        if (autoCheck) {
+          autoCheck.checked = false;
+          autoInputWrap.classList.add('hidden');
+        }
       }
     }
 
@@ -2252,6 +2457,7 @@ function doPost(e) {
       let targetLabel = '';
       if (target === 'food') {
         state.foodBalance += (amount - autoSavingsAmount);
+        initOrResetLimitState(state.foodBalance, state.mucAn || 50000);
         targetLabel = 'Quỹ ăn uống';
       } else {
         const goal = state.goals.find(g => g.id === target);
@@ -2297,7 +2503,7 @@ function doPost(e) {
       document.getElementById('transfer-goal-type').value = goalId;
       document.getElementById('transfer-amount').value = '';
       document.getElementById('transfer-error').classList.add('hidden');
-      document.getElementById('transfer-modal-title').textContent = `Nạp tiền vào: ${goal.name}`;
+      document.getElementById('modal-transfer-title').textContent = `Nạp tiền vào: ${goal.name}`;
       document.getElementById('transfer-balance-hint').textContent = `Số dư Quỹ ăn hiện có: ${formatVND(state.foodBalance)}`;
       document.getElementById('modal-transfer').classList.remove('hidden');
       setTimeout(() => document.getElementById('transfer-amount').focus(), 50);
@@ -2332,6 +2538,7 @@ function doPost(e) {
 
       if (source === 'food') {
         state.foodBalance -= amount;
+        initOrResetLimitState(state.foodBalance, state.mucAn || 50000);
       }
       goal.current += amount;
 
@@ -2353,6 +2560,160 @@ function doPost(e) {
       showToast(`Đã nạp ${formatVND(amount)} vào ${goal.name}`, '🎯');
     }
 
+    function setCoverDeficitSubmitEnabled(enabled) {
+      const submitBtn = document.getElementById('cover-deficit-submit');
+      if (!submitBtn) return;
+      submitBtn.disabled = !enabled;
+      submitBtn.className = enabled
+        ? 'flex-1 py-2.5 px-4 bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold rounded-xl transition'
+        : 'flex-1 py-2.5 px-4 bg-slate-300 text-slate-500 cursor-not-allowed text-sm font-semibold rounded-xl transition';
+    }
+
+    function handleCoverDeficit(amount, targetFundId = 'food') {
+      const deficit = Number(amount);
+      if (!Number.isFinite(deficit) || deficit <= 0) return;
+
+      const availableGoals = (Array.isArray(state.goals) ? state.goals : [])
+        .filter(g => g && g.id && g.id !== targetFundId);
+
+      document.getElementById('cover-deficit-target').value = targetFundId;
+      document.getElementById('cover-deficit-amount').value = String(deficit);
+      document.getElementById('cover-deficit-summary').textContent =
+        `Cần bù ${formatVND(deficit)} vào Quỹ ăn uống cho phần vượt hạn mức hôm nay.`;
+
+      const selectEl = document.getElementById('cover-deficit-source');
+      const selectWrap = document.getElementById('cover-deficit-select-wrap');
+      const emptyEl = document.getElementById('cover-deficit-empty');
+      const warnEl = document.getElementById('cover-deficit-warning');
+      const hintEl = document.getElementById('cover-deficit-balance-hint');
+
+      selectEl.textContent = '';
+
+      if (availableGoals.length === 0) {
+        selectWrap.classList.add('hidden');
+        emptyEl.textContent = 'Chưa có quỹ mục tiêu nào khác để trích bù. Hãy tạo quỹ mới hoặc nạp thêm vào Quỹ ăn uống.';
+        emptyEl.classList.remove('hidden');
+        warnEl.classList.add('hidden');
+        hintEl.textContent = '';
+        setCoverDeficitSubmitEnabled(false);
+        document.getElementById('modal-cover-deficit').classList.remove('hidden');
+        return;
+      }
+
+      selectWrap.classList.remove('hidden');
+      emptyEl.classList.add('hidden');
+
+      let defaultGoalId = availableGoals[0].id;
+      for (const g of availableGoals) {
+        const curNum = Number(g.current);
+        const safeCur = Number.isFinite(curNum) ? curNum : 0;
+        const option = document.createElement('option');
+        option.value = g.id;
+        option.textContent = `${g.name} (Hiện có: ${formatVND(safeCur)})`;
+        selectEl.appendChild(option);
+      }
+
+      const firstSufficient = availableGoals.find(g => {
+        const curNum = Number(g.current);
+        return Number.isFinite(curNum) && curNum >= deficit;
+      });
+      if (firstSufficient) {
+        defaultGoalId = firstSufficient.id;
+      }
+      selectEl.value = defaultGoalId;
+
+      updateCoverDeficitWarning();
+      document.getElementById('modal-cover-deficit').classList.remove('hidden');
+      setTimeout(() => selectEl.focus(), 50);
+    }
+
+    function updateCoverDeficitWarning() {
+      const targetFundId = document.getElementById('cover-deficit-target').value || 'food';
+      const deficit = Number(document.getElementById('cover-deficit-amount').value);
+      const sourceGoalId = document.getElementById('cover-deficit-source').value;
+      const warnEl = document.getElementById('cover-deficit-warning');
+      const hintEl = document.getElementById('cover-deficit-balance-hint');
+
+      const goals = Array.isArray(state.goals) ? state.goals : [];
+      const selectedGoal = goals.find(g => g && g.id === sourceGoalId);
+
+      if (!Number.isFinite(deficit) || deficit <= 0 || !selectedGoal || selectedGoal.id === targetFundId) {
+        hintEl.classList.add('hidden');
+        warnEl.textContent = 'Vui lòng chọn một quỹ hợp lệ khác quỹ đang cần bù.';
+        warnEl.classList.remove('hidden');
+        setCoverDeficitSubmitEnabled(false);
+        return;
+      }
+
+      const curNum = Number(selectedGoal.current);
+      const available = Number.isFinite(curNum) ? curNum : 0;
+      const shortfall = deficit - available;
+
+      if (available < deficit) {
+        hintEl.classList.add('hidden');
+        warnEl.textContent = `Quỹ "${selectedGoal.name}" không đủ số dư để bù. Hiện có: ${formatVND(available)}, còn thiếu: ${formatVND(shortfall)}. Không thể trừ âm.`;
+        warnEl.classList.remove('hidden');
+        setCoverDeficitSubmitEnabled(false);
+        return;
+      }
+
+      warnEl.classList.add('hidden');
+      hintEl.textContent = `Sau khi bù: "${selectedGoal.name}" còn ${formatVND(available - deficit)}.`;
+      hintEl.classList.remove('hidden');
+      setCoverDeficitSubmitEnabled(true);
+    }
+
+    function handleCoverDeficitSubmit(e) {
+      e.preventDefault();
+      const targetFundId = document.getElementById('cover-deficit-target').value || 'food';
+      const sourceGoalId = document.getElementById('cover-deficit-source').value;
+      const liveDeficit = Math.max(0, -getRemainingToday());
+
+      if (!Number.isFinite(liveDeficit) || liveDeficit <= 0) {
+        showToast('Hạn mức hôm nay không còn thâm hụt.', 'ℹ️');
+        closeModal('modal-cover-deficit');
+        renderAll();
+        return;
+      }
+
+      const goals = Array.isArray(state.goals) ? state.goals : [];
+      const sourceGoal = goals.find(g => g && g.id === sourceGoalId);
+      if (!sourceGoal || sourceGoal.id === targetFundId) {
+        updateCoverDeficitWarning();
+        return;
+      }
+
+      const curNum = Number(sourceGoal.current);
+      const available = Number.isFinite(curNum) ? curNum : 0;
+      if (available < liveDeficit) {
+        document.getElementById('cover-deficit-amount').value = String(liveDeficit);
+        updateCoverDeficitWarning();
+        return;
+      }
+
+      sourceGoal.current = available - liveDeficit;
+      const currentFood = Number(state.foodBalance);
+      state.foodBalance = (Number.isFinite(currentFood) ? currentFood : 0) + liveDeficit;
+
+      if (!Array.isArray(state.transactions)) state.transactions = [];
+      state.transactions.unshift({
+        id: 'tx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        date: getTodayISO(),
+        timestamp: Date.now(),
+        type: 'cover_deficit',
+        category: 'transfer',
+        name: `Bù thâm hụt ăn uống (từ ${sourceGoal.name})`,
+        amount: liveDeficit,
+        source: sourceGoal.id,
+        target: targetFundId
+      });
+
+      saveState();
+      renderAll();
+      closeModal('modal-cover-deficit');
+      showToast(`Đã bù ${formatVND(liveDeficit)} từ ${sourceGoal.name}`, '✅');
+    }
+
     function undoTransaction(id) {
       const idx = state.transactions.findIndex(t => t.id === id);
       if (idx === -1) return;
@@ -2366,6 +2727,7 @@ function doPost(e) {
         
         if (tx.target === 'food') {
           state.foodBalance -= (tx.amount - autoSav);
+          initOrResetLimitState(state.foodBalance, state.mucAn || 50000);
         } else {
           const goal = state.goals.find(g => g.id === tx.target);
           if (goal) goal.current -= (tx.amount - autoSav);
@@ -2378,7 +2740,20 @@ function doPost(e) {
       } else if (tx.type === 'transfer_goal') {
         const goal = state.goals.find(g => g.id === tx.target);
         if (goal) goal.current -= tx.amount;
-        if (tx.source === 'food') state.foodBalance += tx.amount;
+        if (tx.source === 'food') {
+          state.foodBalance += tx.amount;
+          initOrResetLimitState(state.foodBalance, state.mucAn || 50000);
+        }
+      } else if (tx.type === 'cover_deficit') {
+        const sourceGoal = state.goals.find(g => g.id === tx.source);
+        if (sourceGoal) {
+          const curNum = Number(sourceGoal.current);
+          sourceGoal.current = (Number.isFinite(curNum) ? curNum : 0) + (Number(tx.amount) || 0);
+        }
+        if (tx.target === 'food') {
+          const curFood = Number(state.foodBalance);
+          state.foodBalance = (Number.isFinite(curFood) ? curFood : 0) - (Number(tx.amount) || 0);
+        }
       }
 
       state.transactions.splice(idx, 1);
@@ -2592,7 +2967,7 @@ function doPost(e) {
         // Tính lại số dư thực tế tại thời điểm bấm để tránh đẩy quá
         const foodSpent = getFoodSpentToday();
         const deficit = getSavingsDeficit();
-        const rawSurplus = state.dailyLimit - foodSpent;
+        const rawSurplus = state.mucAn - foodSpent;
         const pushedToday = getSurplusPushedToday();
         const pushAmount = Math.min(rawSurplus - pushedToday, deficit, state.foodBalance);
 
@@ -2682,7 +3057,7 @@ function doPost(e) {
         if (btn.disabled) return;
 
         const foodSpent = getFoodSpentToday();
-        const rawSurplus = state.dailyLimit - foodSpent;
+        const rawSurplus = state.mucAn - foodSpent;
         const pushedToday = getSurplusPushedToday();
         const pushAmount = Math.min(rawSurplus - pushedToday, state.foodBalance);
         const targetGoalId = document.getElementById('surplus-goal-select').value;
@@ -2740,6 +3115,8 @@ function doPost(e) {
       });
 
       document.getElementById('form-goal-transfer').addEventListener('submit', handleGoalTransfer);
+      document.getElementById('cover-deficit-source').addEventListener('change', updateCoverDeficitWarning);
+      document.getElementById('form-cover-deficit').addEventListener('submit', handleCoverDeficitSubmit);
       document.getElementById('form-update-stocks').addEventListener('submit', (e) => {
         e.preventDefault();
         const val = parseInt(document.getElementById('stocks-input').value, 10);
@@ -2808,10 +3185,19 @@ function doPost(e) {
       });
 
       // Backdrop click to close modals
-      ['modal-custom-limit', 'modal-income', 'modal-transfer', 'modal-stocks', 'modal-confirm'].forEach(id => {
+      ['modal-custom-limit', 'modal-income', 'modal-transfer', 'modal-cover-deficit', 'modal-stocks', 'modal-confirm'].forEach(id => {
         document.getElementById(id).addEventListener('click', (e) => {
           if (e.target.id === id) closeModal(id);
         });
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          const modal = document.getElementById('modal-cover-deficit');
+          if (modal && !modal.classList.contains('hidden')) {
+            closeModal('modal-cover-deficit');
+          }
+        }
       });
 
       // Auto-refresh on midnight / tab focus
